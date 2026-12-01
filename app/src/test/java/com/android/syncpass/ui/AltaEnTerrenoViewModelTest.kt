@@ -2,17 +2,20 @@ package com.android.syncpass.ui
 
 import com.android.syncpass.core.Coordenadas
 import com.android.syncpass.core.UbicacionProvider
-import com.android.syncpass.data.RegistroRepository
+import com.android.syncpass.data.repository.RegistroRepository
+import com.android.syncpass.data.repository.UbicacionRepository
 import com.android.syncpass.data.local.AsistenteEntity
 import com.android.syncpass.data.local.EstadoSync
 import com.android.syncpass.data.local.EventoEntity
-import com.android.syncpass.sync.SyncScheduler
 import com.android.syncpass.testing.FakeAsistenciaDao
 import com.android.syncpass.testing.FakeCatalogoDao
 import com.android.syncpass.testing.FakeEncuestaDao
 import com.android.syncpass.testing.MainDispatcherRule
+import com.android.syncpass.testing.PlanificadorFalso
 import com.android.syncpass.testing.RelojFijo
 import com.android.syncpass.testing.UuidSecuencial
+import com.android.syncpass.testing.catalogoRepositoryDePrueba
+import com.android.syncpass.testing.sincronizacionDePrueba
 import com.android.syncpass.ui.asistencia.MarcarViewModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -24,16 +27,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-
-private class PlanificadorFalso : SyncScheduler {
-    var pedidos = 0
-
-    override fun solicitarAhora() {
-        pedidos++
-    }
-
-    override fun programarPeriodica() = Unit
-}
 
 private class UbicacionDePrueba(var coordenadas: Coordenadas? = Coordenadas(-33.5122, -70.6001)) : UbicacionProvider {
     override suspend fun actual() = coordenadas
@@ -66,10 +59,9 @@ class AltaEnTerrenoViewModelTest {
         eventoId = evento,
         sub = sub,
         registro = RegistroRepository(catalogo, asistencias, FakeEncuestaDao(), RelojFijo(), UuidSecuencial()),
-        catalogoDao = catalogo,
-        asistenciaDao = asistencias,
-        ubicacion = ubicacion,
-        scheduler = planificador,
+        catalogo = catalogoRepositoryDePrueba(catalogo, asistencias),
+        ubicacion = UbicacionRepository(ubicacion),
+        sincronizacion = sincronizacionDePrueba(catalogo, asistencias, planificador),
         reloj = RelojFijo(),
     )
 

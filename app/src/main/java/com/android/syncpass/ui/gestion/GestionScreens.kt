@@ -86,7 +86,7 @@ private fun <T> MarcoMantenedor(
     titulo: String,
     textoNuevo: String,
     vacio: String,
-    ui: GestionUi<T>,
+    ui: GestionUiState<T>,
     onAtras: () -> Unit,
     onRecargar: () -> Unit,
     onAvisoMostrado: () -> Unit,
@@ -223,7 +223,7 @@ private fun etiqueta(valor: String?): String = valor?.lowercase()?.replace('_', 
 
 @Composable
 fun ProyectosGestionScreen(onAtras: () -> Unit) {
-    val vm = viewModelDe { ProyectosViewModel(it.red.syncPassApi, it.red.gestionApi) }
+    val vm = viewModelDe { ProyectosViewModel(it.gestionRepository) }
     val ui by vm.ui.collectAsStateWithLifecycle()
     var editando by remember { mutableStateOf<ProyectoDto?>(null) }
     var creando by remember { mutableStateOf(false) }
@@ -292,7 +292,7 @@ fun ProyectosGestionScreen(onAtras: () -> Unit) {
 
 @Composable
 fun EventosGestionScreen(onAtras: () -> Unit) {
-    val vm = viewModelDe { EventosGestionViewModel(it.red.syncPassApi, it.red.gestionApi) }
+    val vm = viewModelDe { EventosGestionViewModel(it.gestionRepository) }
     val ui by vm.ui.collectAsStateWithLifecycle()
     val proyectos by vm.proyectos.collectAsStateWithLifecycle()
     var editando by remember { mutableStateOf<EventoDto?>(null) }
@@ -371,7 +371,7 @@ fun EventosGestionScreen(onAtras: () -> Unit) {
 
 @Composable
 fun AsistentesGestionScreen(onAtras: () -> Unit) {
-    val vm = viewModelDe { AsistentesGestionViewModel(it.red.gestionApi) }
+    val vm = viewModelDe { AsistentesGestionViewModel(it.gestionRepository) }
     val ui by vm.ui.collectAsStateWithLifecycle()
     var editando by remember { mutableStateOf<AsistenteFilaDto?>(null) }
     var creando by remember { mutableStateOf(false) }

@@ -42,7 +42,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -54,14 +53,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
-import com.android.syncpass.core.auth.AuthRepository
 import com.android.syncpass.core.auth.UserInfo
-import com.android.syncpass.core.network.ApiErrors
-import com.android.syncpass.core.network.MiCuentaApi
-import com.android.syncpass.core.network.MiPerfilDto
 import com.android.syncpass.core.network.TallerDto
 import com.android.syncpass.core.qr.CodigoQr
 import com.android.syncpass.core.qr.QrBitmap
@@ -72,58 +65,11 @@ import com.android.syncpass.ui.componentes.EstadoVacio
 import com.android.syncpass.ui.componentes.PantallaBase
 import com.android.syncpass.ui.perfil.PerfilScreen
 import com.android.syncpass.ui.viewModelDe
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 /** Tipos de participante del caso (§3.2), con el texto que ve la persona al registrarse. */
 private val TIPOS = listOf("VECINO" to "Vecino o vecina", "ESTUDIANTE" to "Estudiante", "DOCENTE" to "Docente")
 
 // ------------------------------------------------------------------ registro
-
-data class RegistroUi(
-    val email: String = "",
-    val password: String = "",
-    val tipo: String = "VECINO",
-    val cargando: Boolean = false,
-    val error: String? = null,
-)
-
-/**
- * Crear la cuenta de asistente (caso §3.1). Solo correo, contraseña y tipo: el servidor no guarda nombre ni correo,
- * solo un código sintético (§5.1). Al terminar bien se inicia sesión sola y la app cambia de pantalla.
- */
-class RegistroViewModel(private val auth: AuthRepository) : ViewModel() {
-    private val _ui = MutableStateFlow(RegistroUi())
-    val ui: StateFlow<RegistroUi> = _ui.asStateFlow()
-
-    fun onEmail(v: String) = _ui.update { it.copy(email = v, error = null) }
-    fun onPassword(v: String) = _ui.update { it.copy(password = v, error = null) }
-    fun onTipo(v: String) = _ui.update { it.copy(tipo = v, error = null) }
-
-    fun crear() {
-        val actual = _ui.value
-        if (actual.cargando) return
-        val correo = actual.email.trim()
-        when {
-            !correo.contains("@") -> return _ui.update { it.copy(error = "Escribe un correo válido.") }
-            actual.password.length < 8 -> return _ui.update { it.copy(error = "La contraseña debe tener al menos 8 caracteres.") }
-        }
-        _ui.update { it.copy(cargando = true, error = null) }
-        viewModelScope.launch {
-            val resultado = auth.registrarAsistente(correo, actual.password, actual.tipo)
-            _ui.update {
-                it.copy(
-                    cargando = false,
-                    password = if (resultado.isSuccess) "" else it.password,
-                    error = resultado.exceptionOrNull()?.message,
-                )
-            }
-        }
-    }
-}
 
 @Composable
 fun RegistroScreen(onVolver: () -> Unit) {
@@ -192,59 +138,6 @@ fun RegistroScreen(onVolver: () -> Unit) {
 
 // ------------------------------------------------------------------ talleres
 
-data class TalleresUi(
-    val cargando: Boolean = true,
-    val talleres: List<TallerDto> = emptyList(),
-    val error: String? = null,
-    val trabajando: Long? = null,
-    val aviso: String? = null,
-)
-
-class TalleresViewModel(private val api: MiCuentaApi) : ViewModel() {
-    private val _ui = MutableStateFlow(TalleresUi())
-    val ui: StateFlow<TalleresUi> = _ui.asStateFlow()
-
-    init {
-        cargar()
-    }
-
-    fun cargar() {
-        _ui.update { it.copy(cargando = true, error = null) }
-        viewModelScope.launch {
-            try {
-                val datos = api.talleres().data
-                _ui.update { it.copy(cargando = false, talleres = datos.orEmpty()) }
-            } catch (e: Exception) {
-                _ui.update { it.copy(cargando = false, error = ApiErrors.describir(e)) }
-            }
-        }
-    }
-
-    /** Inscribe o cancela según el estado actual del taller; el servidor valida cupos y duplicados. */
-    fun cambiarInscripcion(taller: TallerDto) {
-        if (_ui.value.trabajando != null) return
-        _ui.update { it.copy(trabajando = taller.id, aviso = null) }
-        viewModelScope.launch {
-            val aviso = try {
-                if (taller.inscrito == true) {
-                    api.cancelar(taller.id ?: 0)
-                    "Inscripción cancelada."
-                } else {
-                    api.inscribir(taller.id ?: 0)
-                    "¡Listo! Quedaste inscrito en ${taller.nombre}."
-                }
-            } catch (e: Exception) {
-                // Un 409 trae el motivo ("sin cupos", "ya estás inscrito"): se muestra tal cual.
-                (e as? retrofit2.HttpException)?.let { ApiErrors.cuerpo(it)?.mensaje } ?: ApiErrors.describir(e)
-            }
-            _ui.update { it.copy(trabajando = null, aviso = aviso) }
-            cargar()
-        }
-    }
-
-    fun avisoMostrado() = _ui.update { it.copy(aviso = null) }
-}
-
 @Composable
 private fun TarjetaTaller(t: TallerDto, trabajando: Boolean, onCambiar: () -> Unit) {
     val inscrito = t.inscrito == true
@@ -283,7 +176,7 @@ private fun TarjetaTaller(t: TallerDto, trabajando: Boolean, onCambiar: () -> Un
 
 @Composable
 private fun TalleresScreen(barra: @Composable () -> Unit) {
-    val vm = viewModelDe { TalleresViewModel(it.red.miCuentaApi) }
+    val vm = viewModelDe { TalleresViewModel(it.miCuentaRepository) }
     val ui by vm.ui.collectAsStateWithLifecycle()
     val avisos = remember { SnackbarHostState() }
     LaunchedEffect(ui.aviso) {
@@ -322,31 +215,9 @@ private fun TalleresScreen(barra: @Composable () -> Unit) {
 
 // ------------------------------------------------------------------ credencial
 
-data class CredencialUi(val cargando: Boolean = true, val perfil: MiPerfilDto? = null, val error: String? = null)
-
-class CredencialViewModel(private val api: MiCuentaApi) : ViewModel() {
-    private val _ui = MutableStateFlow(CredencialUi())
-    val ui: StateFlow<CredencialUi> = _ui.asStateFlow()
-
-    init {
-        cargar()
-    }
-
-    fun cargar() {
-        _ui.update { CredencialUi(cargando = true) }
-        viewModelScope.launch {
-            try {
-                _ui.update { CredencialUi(cargando = false, perfil = api.perfil().data) }
-            } catch (e: Exception) {
-                _ui.update { CredencialUi(cargando = false, error = ApiErrors.describir(e)) }
-            }
-        }
-    }
-}
-
 @Composable
 private fun CredencialScreen(barra: @Composable () -> Unit) {
-    val vm = viewModelDe { CredencialViewModel(it.red.miCuentaApi) }
+    val vm = viewModelDe { CredencialViewModel(it.miCuentaRepository) }
     val ui by vm.ui.collectAsStateWithLifecycle()
 
     PantallaBase(titulo = "Mi credencial", barraInferior = barra) { relleno ->

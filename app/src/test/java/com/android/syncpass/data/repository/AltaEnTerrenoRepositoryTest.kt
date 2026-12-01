@@ -1,4 +1,4 @@
-package com.android.syncpass.data
+package com.android.syncpass.data.repository
 
 import com.android.syncpass.core.Coordenadas
 import com.android.syncpass.data.local.AsistenciaEntity

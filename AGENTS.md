@@ -4,8 +4,8 @@ App del monitor y del coordinador, y portal del asistente. Registra asistencia c
 
 **Stack:** Kotlin · Jetpack Compose · Material 3 · MVVM · Room · Retrofit + OkHttp + Gson · WorkManager · CameraX + ML Kit · minSdk 26
 
-Antes de tocar nada lee `docs/ia/REGLAS.md` y `docs/ia/CONTEXTO.md`; las decisiones ya tomadas están en `docs/ia/DECISIONES.md` y
-el estado del proyecto en `docs/ia/ROADMAP.md`.
+Antes de tocar nada lee `docs/REGLAS.md` y `docs/CONTEXTO.md`; las decisiones ya tomadas están en `docs/DECISIONES.md` y
+el estado del proyecto en `docs/ROADMAP.md`.
 
 ## Comandos
 
@@ -13,6 +13,7 @@ el estado del proyecto en `docs/ia/ROADMAP.md`.
 .\gradlew.bat :app:testDebugUnitTest    # pruebas unitarias (JVM, sin emulador)
 .\gradlew.bat :app:assembleDebug        # APK de debug
 .\gradlew.bat :app:lintDebug            # análisis estático
+.\gradlew.bat :app:jacocoLogicaReport  # cobertura de la lógica (JaCoCo); rúbrica: mínimo 30 %
 ```
 
 ## Estructura
@@ -21,15 +22,19 @@ el estado del proyecto en `docs/ia/ROADMAP.md`.
 app/src/main/java/com/android/syncpass/
   ui/          Compose + ViewModels, una carpeta por pantalla (asistencia, asistente, gestion, eventos, perfil, theme …)
   sync/        SyncEngine (lógica pura), SyncWork (WorkManager)
-  data/        RegistroRepository, Mappers, local/ (Room)
+  data/        repository/ (los repositorios que usan los ViewModels), Mappers, local/ (Room)
+  core/config/ AppConfig (URL de la API desde .env, nunca en el código)
   core/        auth/, network/ (Retrofit, DTO), qr/, TemaPrefs
   AppContainer inyección de dependencias manual
 ```
 
 ## Convenciones
 
-- **MVVM:** la pantalla (Compose) solo dibuja y avisa eventos; el ViewModel guarda el estado (`StateFlow`) y ejecuta acciones; los
-  repositorios y las APIs de Retrofit son la capa de datos.
+- **MVVM estricto:** la pantalla (Compose) solo dibuja y avisa eventos; el ViewModel guarda el estado (`StateFlow`) y ejecuta
+  acciones, y **solo conoce repositorios** (`data/repository`): ningún ViewModel importa un DAO, una API de Retrofit, `SyncEngine`
+  ni `SyncScheduler`. Los DAO (Local) y las APIs de Retrofit (Remote) quedan detrás del repositorio.
+- **Una clase por archivo para lo que se prueba o se reutiliza:** `…ViewModel.kt` y `…UiState.kt` van aparte de `…Screen.kt`.
+- **Sin URL en el código:** la URL de la API viene de `.env` → `BuildConfig` → `AppConfig`. `.env` no se versiona.
 - **Offline-first:** toda acción de registro se guarda primero en Room y se envía después; ninguna acción de terreno exige red.
 - El `uuid` de cada registro lo genera el teléfono.
 - Cambiar el esquema de Room exige una `Migration` y su prueba; no se usa `fallbackToDestructiveMigration`.
@@ -41,4 +46,4 @@ app/src/main/java/com/android/syncpass/
 1. `:app:testDebugUnitTest`, `:app:assembleDebug` y `:app:lintDebug` sin errores.
 2. Hay pruebas para lo nuevo y fallan si se rompe la regla a propósito.
 3. No se versionó ningún secreto, dato personal ni archivo de IDE.
-4. El README y `docs/ia/ROADMAP.md` reflejan lo hecho, y lo no comprobado está declarado.
+4. El README y `docs/ROADMAP.md` reflejan lo hecho, y lo no comprobado está declarado.

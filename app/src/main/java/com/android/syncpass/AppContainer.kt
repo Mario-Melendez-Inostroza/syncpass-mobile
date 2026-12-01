@@ -8,13 +8,20 @@ import com.android.syncpass.core.GeneradorUuid
 import com.android.syncpass.core.Notificador
 import com.android.syncpass.core.Reloj
 import com.android.syncpass.core.TemaPrefs
+import com.android.syncpass.core.config.AppConfig
 import com.android.syncpass.core.UbicacionProvider
 import com.android.syncpass.core.auth.AuthRepository
 import com.android.syncpass.core.auth.DataStoreTokenStorage
 import com.android.syncpass.core.auth.KeystoreSecretCipher
 import com.android.syncpass.core.auth.TokenStorage
 import com.android.syncpass.core.network.NetworkFactory
-import com.android.syncpass.data.RegistroRepository
+import com.android.syncpass.data.repository.CatalogoRepository
+import com.android.syncpass.data.repository.GestionRepository
+import com.android.syncpass.data.repository.MiCuentaRepository
+import com.android.syncpass.data.repository.RegistroRepository
+import com.android.syncpass.data.repository.ResumenRepository
+import com.android.syncpass.data.repository.SincronizacionRepository
+import com.android.syncpass.data.repository.UbicacionRepository
 import com.android.syncpass.data.RoomTransaccion
 import com.android.syncpass.data.local.AppDatabase
 import com.android.syncpass.sync.DataStoreSyncPrefs
@@ -36,7 +43,7 @@ class AppContainer(contexto: Context) {
 
     val tokenStorage: TokenStorage by lazy { DataStoreTokenStorage(contextoApp, KeystoreSecretCipher()) }
 
-    val red: NetworkFactory by lazy { NetworkFactory(BuildConfig.API_BASE_URL, tokenStorage, BuildConfig.DEBUG) }
+    val red: NetworkFactory by lazy { NetworkFactory(AppConfig.apiBaseUrl, tokenStorage, BuildConfig.DEBUG) }
 
     val baseDeDatos: AppDatabase by lazy { AppDatabase.crear(contextoApp) }
 
@@ -66,6 +73,30 @@ class AppContainer(contexto: Context) {
     val syncEstado: SyncEstado by lazy {
         SyncEstado(baseDeDatos.asistenciaDao(), baseDeDatos.encuestaDao(), syncPrefs)
     }
+
+    // Capa Repository: es lo único que los ViewModels conocen. Los DAO (Local) y las APIs de Retrofit (Remote)
+    // quedan detrás de estos repositorios.
+    val catalogoRepository: CatalogoRepository by lazy {
+        CatalogoRepository(baseDeDatos.catalogoDao(), baseDeDatos.asistenciaDao())
+    }
+
+    val sincronizacionRepository: SincronizacionRepository by lazy {
+        SincronizacionRepository(
+            estado = syncEstado,
+            motor = syncEngine,
+            scheduler = syncScheduler,
+            asistenciaDao = baseDeDatos.asistenciaDao(),
+            encuestaDao = baseDeDatos.encuestaDao(),
+        )
+    }
+
+    val ubicacionRepository: UbicacionRepository by lazy { UbicacionRepository(ubicacion) }
+
+    val miCuentaRepository: MiCuentaRepository by lazy { MiCuentaRepository(red.miCuentaApi) }
+
+    val resumenRepository: ResumenRepository by lazy { ResumenRepository(red.syncPassApi) }
+
+    val gestionRepository: GestionRepository by lazy { GestionRepository(red.syncPassApi, red.gestionApi) }
 
     val syncEngine: SyncEngine by lazy {
         SyncEngine(

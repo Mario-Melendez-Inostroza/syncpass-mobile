@@ -13,3 +13,10 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Configuración local (URL de la API). Se versiona solo .env.example
+.env
+
+# Firma de la app (guia-firmando-aab): la clave y sus contraseñas nunca se suben
+/app/keystore/*.jks
+/app/keystore/*.properties

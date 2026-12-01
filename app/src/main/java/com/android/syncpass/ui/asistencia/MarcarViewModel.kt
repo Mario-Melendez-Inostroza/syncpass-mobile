@@ -3,14 +3,14 @@ package com.android.syncpass.ui.asistencia
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.syncpass.core.Reloj
-import com.android.syncpass.core.UbicacionProvider
 import com.android.syncpass.core.qr.CodigoQr
-import com.android.syncpass.data.RegistroRepository
-import com.android.syncpass.data.ResultadoMarcacion
-import com.android.syncpass.data.local.AsistenciaDao
 import com.android.syncpass.data.local.AsistenteEntity
-import com.android.syncpass.data.local.CatalogoDao
-import com.android.syncpass.sync.SyncScheduler
+import com.android.syncpass.data.repository.CatalogoRepository
+import com.android.syncpass.data.repository.RegistroRepository
+import com.android.syncpass.data.repository.ResultadoMarcacion
+import com.android.syncpass.data.repository.SincronizacionRepository
+import com.android.syncpass.data.repository.UbicacionRepository
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class AsistenteItem(val asistente: AsistenteEntity, val marcado: Boolean)
 
@@ -38,17 +39,16 @@ class MarcarViewModel(
     private val eventoId: Long,
     private val sub: String,
     private val registro: RegistroRepository,
-    catalogoDao: CatalogoDao,
-    asistenciaDao: AsistenciaDao,
-    private val ubicacion: UbicacionProvider,
-    private val scheduler: SyncScheduler,
+    catalogo: CatalogoRepository,
+    private val ubicacion: UbicacionRepository,
+    private val sincronizacion: SincronizacionRepository,
     private val reloj: Reloj,
 ) : ViewModel() {
 
     /** Todo el catálogo de asistentes, indicando quiénes ya están marcados en ESTE evento. */
     val asistentes: StateFlow<List<AsistenteItem>> = combine(
-        catalogoDao.observarAsistentes(),
-        asistenciaDao.observarPorEvento(eventoId),
+        catalogo.observarAsistentes(),
+        catalogo.observarAsistenciasDelEvento(eventoId),
     ) { lista, marcadas ->
         val ids = marcadas.map { it.asistencia.asistenteId }.toSet()
         lista.map { AsistenteItem(it, it.id in ids) }
@@ -89,7 +89,7 @@ class MarcarViewModel(
     fun marcar(asistenteId: Long) {
         if (_ocupado.value) return
         _ocupado.value = true
-        viewModelScope.launch {
+        lanzarSinCancelar {
             try {
                 // La ubicación es referencial: si no hay permiso o señal se sigue sin ella.
                 val coordenadas = ubicacion.actual()
@@ -98,7 +98,7 @@ class MarcarViewModel(
                 _ultimo.value = when (val r = registro.marcarAsistencia(eventoId, asistenteId, sub, coordenadas)) {
                     is ResultadoMarcacion.Registrada -> {
                         _sesionMarcadas.update { it + 1 }
-                        scheduler.solicitarAhora()
+                        sincronizacion.solicitarEnvio()
                         ResultadoVisible(
                             "Asistencia registrada: $codigo. Se enviará cuando haya conexión.",
                             esError = false,
@@ -128,13 +128,13 @@ class MarcarViewModel(
     fun altaYMarcar(tipo: String) {
         if (_ocupado.value) return
         _ocupado.value = true
-        viewModelScope.launch {
+        lanzarSinCancelar {
             try {
                 val coordenadas = ubicacion.actual()
                 _ultimo.value = when (val r = registro.altaYMarcar(eventoId, tipo, sub, coordenadas)) {
                     is ResultadoMarcacion.Registrada -> {
                         _sesionMarcadas.update { it + 1 }
-                        scheduler.solicitarAhora()
+                        sincronizacion.solicitarEnvio()
                         ResultadoVisible(
                             "Persona nueva registrada y marcada. Se enviará cuando haya conexión.",
                             esError = false,
@@ -151,6 +151,14 @@ class MarcarViewModel(
                 _ocupado.value = false
             }
         }
+    }
+
+    /**
+     * Ejecuta [bloque] y lo deja terminar aunque el usuario salga de la pantalla. Una vez confirmado el registro
+     * se guarda aunque se esté esperando el GPS; si no, la marcación se perdía en silencio y se podía repetir.
+     */
+    private fun lanzarSinCancelar(bloque: suspend () -> Unit) {
+        viewModelScope.launch { withContext(NonCancellable) { bloque() } }
     }
 
     fun limpiarResultado() {

@@ -53,7 +53,7 @@ class FusedUbicacionProvider(private val context: Context) : UbicacionProvider {
             PackageManager.PERMISSION_GRANTED
 
     private companion object {
-        const val TIMEOUT_MS = 8_000L
+        const val TIMEOUT_MS = 3_000L
     }
 }
 

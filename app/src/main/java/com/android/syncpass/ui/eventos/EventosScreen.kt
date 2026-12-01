@@ -30,56 +30,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import com.android.syncpass.core.auth.UserInfo
-import com.android.syncpass.data.local.CatalogoDao
-import com.android.syncpass.data.local.EventoConProyecto
-import com.android.syncpass.sync.ResumenPendientes
-import com.android.syncpass.sync.SyncEngine
-import com.android.syncpass.sync.SyncEstado
-import com.android.syncpass.ui.AccionSincronizar
 import com.android.syncpass.ui.Formato
 import com.android.syncpass.ui.componentes.BannerSync
 import com.android.syncpass.ui.componentes.EstadoVacio
 import com.android.syncpass.ui.componentes.InsigniaFecha
 import com.android.syncpass.ui.componentes.PantallaBase
 import com.android.syncpass.ui.viewModelDe
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
-
-data class EventosUi(
-    val eventos: List<EventoConProyecto> = emptyList(),
-    val resumen: ResumenPendientes = ResumenPendientes(0, 0, 0, null),
-    val sincronizando: Boolean = false,
-)
-
-class EventosViewModel(
-    catalogoDao: CatalogoDao,
-    syncEstado: SyncEstado,
-    motor: SyncEngine,
-    sub: String,
-) : ViewModel() {
-
-    private val _mensajes = MutableSharedFlow<String>(extraBufferCapacity = 4)
-    val mensajes = _mensajes.asSharedFlow()
-
-    private val accion = AccionSincronizar(motor, viewModelScope) { _mensajes.tryEmit(it) }
-
-    val ui: StateFlow<EventosUi> = combine(
-        catalogoDao.observarEventos(),
-        syncEstado.observar(sub),
-        accion.sincronizando,
-    ) { eventos, resumen, sincronizando -> EventosUi(eventos, resumen, sincronizando) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EventosUi())
-
-    fun sincronizarAhora() = accion.ejecutar()
-}
 
 @Composable
 fun EventosScreen(
@@ -89,7 +47,7 @@ fun EventosScreen(
     barraInferior: @Composable () -> Unit,
 ) {
     val vm = viewModelDe { c ->
-        EventosViewModel(c.baseDeDatos.catalogoDao(), c.syncEstado, c.syncEngine, usuario.sub.orEmpty())
+        EventosViewModel(c.catalogoRepository, c.sincronizacionRepository, usuario.sub.orEmpty())
     }
     val ui by vm.ui.collectAsStateWithLifecycle()
     val avisos = remember { SnackbarHostState() }

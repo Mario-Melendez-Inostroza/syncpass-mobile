@@ -22,103 +22,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
-import com.android.syncpass.data.local.AsistenciaDao
-import com.android.syncpass.data.local.CatalogoDao
-import com.android.syncpass.data.local.EncuestaDao
-import com.android.syncpass.sync.ResumenPendientes
-import com.android.syncpass.sync.SyncEngine
-import com.android.syncpass.sync.SyncEstado
-import com.android.syncpass.sync.SyncScheduler
-import com.android.syncpass.ui.AccionSincronizar
 import com.android.syncpass.ui.Formato
 import com.android.syncpass.ui.componentes.BotonPrimario
 import com.android.syncpass.ui.componentes.PantallaBase
 import com.android.syncpass.ui.viewModelDe
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
-
-data class FallidoItem(val uuid: String, val titulo: String, val motivo: String, val esEncuesta: Boolean, val marcadoEnMillis: Long)
-
-data class SincronizacionUi(
-    val resumen: ResumenPendientes = ResumenPendientes(0, 0, 0, null),
-    val fallidos: List<FallidoItem> = emptyList(),
-    val sincronizando: Boolean = false,
-)
-
-/** Explica en lenguaje simple por qué el servidor rechazó un registro. */
-internal fun motivoLegible(motivo: String?): String {
-    val codigo = motivo?.substringBefore(":")
-    val detalle = motivo?.substringAfter(":", "")?.trim().orEmpty()
-    return when (codigo) {
-        "EVENTO_NO_ENCONTRADO" -> "El evento no existe en el servidor."
-        "ASISTENTE_NO_ENCONTRADO" -> "El asistente no existe en el servidor."
-        "ASISTENCIA_NO_ENCONTRADA" -> "La asistencia de esta encuesta nunca llegó al servidor."
-        "DATOS_INVALIDOS" -> "El servidor consideró inválidos los datos" + if (detalle.isNotEmpty()) " ($detalle)." else "."
-        else -> motivo ?: "Rechazado por el servidor."
-    }
-}
-
-class SincronizacionViewModel(
-    sub: String,
-    private val asistenciaDao: AsistenciaDao,
-    private val encuestaDao: EncuestaDao,
-    catalogoDao: CatalogoDao,
-    syncEstado: SyncEstado,
-    motor: SyncEngine,
-    private val scheduler: SyncScheduler,
-) : ViewModel() {
-
-    private val _mensajes = MutableSharedFlow<String>(extraBufferCapacity = 4)
-    val mensajes = _mensajes.asSharedFlow()
-
-    private val accion = AccionSincronizar(motor, viewModelScope) { _mensajes.tryEmit(it) }
-
-    val ui: StateFlow<SincronizacionUi> = combine(
-        syncEstado.observar(sub),
-        asistenciaDao.observarFallidas(sub),
-        encuestaDao.observarFallidas(sub),
-        catalogoDao.observarAsistentes(),
-        accion.sincronizando,
-    ) { resumen, asistenciasFallidas, encuestasFallidas, asistentes, sincronizando ->
-        val codigos = asistentes.associate { it.id to it.codigo }
-        val items = asistenciasFallidas.map {
-            FallidoItem(
-                it.uuid,
-                "Asistencia de ${codigos[it.asistenteId] ?: "#${it.asistenteId}"}",
-                motivoLegible(it.motivoFallo),
-                esEncuesta = false,
-                marcadoEnMillis = it.marcadoEnMillis,
-            )
-        } + encuestasFallidas.map {
-            FallidoItem(
-                it.uuid,
-                "Encuesta (satisfacción ${it.satisfaccion}, utilidad ${it.utilidad})",
-                motivoLegible(it.motivoFallo),
-                esEncuesta = true,
-                marcadoEnMillis = it.enviadaEnMillis,
-            )
-        }
-        SincronizacionUi(resumen, items.sortedBy { it.marcadoEnMillis }, sincronizando)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SincronizacionUi())
-
-    fun sincronizarAhora() = accion.ejecutar()
-
-    /** Devuelve un registro rechazado a PENDIENTE y pide el envío (p. ej. tras corregir el catálogo). */
-    fun reintentar(item: FallidoItem) {
-        viewModelScope.launch {
-            if (item.esEncuesta) encuestaDao.reintentar(item.uuid) else asistenciaDao.reintentar(item.uuid)
-            scheduler.solicitarAhora()
-        }
-    }
-}
 
 @Composable
 private fun Cifra(titulo: String, valor: Int, modifier: Modifier = Modifier, destacada: Boolean = false) {
@@ -139,8 +47,7 @@ private fun Cifra(titulo: String, valor: Int, modifier: Modifier = Modifier, des
 fun SincronizacionScreen(sub: String, barraInferior: @Composable () -> Unit) {
     val vm = viewModelDe { c ->
         SincronizacionViewModel(
-            sub, c.baseDeDatos.asistenciaDao(), c.baseDeDatos.encuestaDao(), c.baseDeDatos.catalogoDao(),
-            c.syncEstado, c.syncEngine, c.syncScheduler,
+            sub, c.catalogoRepository, c.sincronizacionRepository,
         )
     }
     val ui by vm.ui.collectAsStateWithLifecycle()
