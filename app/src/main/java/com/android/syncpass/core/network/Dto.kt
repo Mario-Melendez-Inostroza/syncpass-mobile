@@ -188,6 +188,10 @@ data class ResumenEventoDto(
     val eventoId: Long? = null,
     val nombre: String? = null,
     val cuposMaximos: Int? = null,
+    /** Mínimo de asistentes para que el evento tenga quórum; null si no se definió. */
+    val quorumMinimo: Int? = null,
+    /** true si ya se alcanzó el mínimo; null si no hay mínimo definido. */
+    val quorumCumplido: Boolean? = null,
     val totalMarcados: Long? = null,
     val validas: Long? = null,
     val fueraDeRadio: Long? = null,

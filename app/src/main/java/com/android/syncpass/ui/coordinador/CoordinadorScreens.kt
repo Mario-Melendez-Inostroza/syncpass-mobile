@@ -75,6 +75,16 @@ fun ResumenScreen(eventoId: Long, onAtras: () -> Unit) {
                         Card(Modifier.fillMaxWidth().padding(top = 16.dp)) {
                             Column(Modifier.padding(16.dp)) {
                                 Dato("Asistentes marcados", "${r.totalMarcados ?: 0}" + (r.cuposMaximos?.let { " de $it" } ?: ""))
+                                r.quorumMinimo?.let { minimo ->
+                                    Dato(
+                                        "Quórum mínimo",
+                                        "$minimo" + when (r.quorumCumplido) {
+                                            true -> " · cumplido"
+                                            false -> " · aún no se cumple"
+                                            null -> ""
+                                        },
+                                    )
+                                }
                                 HorizontalDivider()
                                 Dato("Dentro del radio", "${r.validas ?: 0}")
                                 Dato("Fuera del radio", "${r.fueraDeRadio ?: 0}")
