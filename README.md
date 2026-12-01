@@ -68,12 +68,12 @@ conversaciones anteriores; lo que está escrito en estos archivos es lo que lee 
 | Archivo | Qué contiene |
 |---|---|
 | [`AGENTS.md`](AGENTS.md) y `CLAUDE.md` | Guía de entrada: qué es el proyecto, stack, comandos, estructura, convenciones y qué comprobar antes de dar algo por terminado |
-| [`docs/ia/CONTEXTO.md`](docs/CONTEXTO.md) | El caso resumido: problema, roles, datos, metas y restricciones |
-| [`docs/ia/REGLAS.md`](docs/REGLAS.md) | **Instrucciones y restricciones**: sin datos personales, sin secretos, autorización en el servidor, pruebas obligatorias, las acciones de permisos las ejecuta una persona |
-| [`docs/ia/ROADMAP.md`](docs/ROADMAP.md) | Fases del proyecto con su estado real y lo pendiente |
-| [`docs/ia/DECISIONES.md`](docs/DECISIONES.md) | Decisiones de diseño con su porqué (offline-first, idempotencia, roles, sin datos personales…) |
-| [`docs/ia/FLUJO-DE-TRABAJO.md`](docs/FLUJO-DE-TRABAJO.md) | El ciclo de trabajo, quién hace qué y cómo se verifica lo que escribe la IA |
-| [`docs/ia/PROMPTS.md`](docs/PROMPTS.md) | Plantillas de instrucciones por tipo de tarea (funcionalidad, error, pruebas, revisión, despliegue) |
+| [`docs/CONTEXTO.md`](docs/CONTEXTO.md) | El caso resumido: problema, roles, datos, metas y restricciones |
+| [`docs/REGLAS.md`](docs/REGLAS.md) | **Instrucciones y restricciones**: sin datos personales, sin secretos, autorización en el servidor, pruebas obligatorias, las acciones de permisos las ejecuta una persona |
+| [`docs/ROADMAP.md`](docs/ROADMAP.md) | Fases del proyecto con su estado real y lo pendiente |
+| [`docs/DECISIONES.md`](docs/DECISIONES.md) | Decisiones de diseño con su porqué (offline-first, idempotencia, roles, sin datos personales…) |
+| [`docs/FLUJO-DE-TRABAJO.md`](docs/FLUJO-DE-TRABAJO.md) | El ciclo de trabajo, quién hace qué y cómo se verifica lo que escribe la IA |
+| [`docs/PROMPTS.md`](docs/PROMPTS.md) | Plantillas de instrucciones por tipo de tarea (funcionalidad, error, pruebas, revisión, despliegue) |
 
 **El ciclo de cada tarea:** especificar → la IA propone un plan y una persona lo aprueba → implementar en pasos pequeños →
 **verificar ejecutando** (compilación, pruebas, lint, prueba real contra la nube) → una persona revisa el cambio → Pull Request con

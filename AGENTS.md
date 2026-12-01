@@ -4,8 +4,8 @@ App del monitor y del coordinador, y portal del asistente. Registra asistencia c
 
 **Stack:** Kotlin · Jetpack Compose · Material 3 · MVVM · Room · Retrofit + OkHttp + Gson · WorkManager · CameraX + ML Kit · minSdk 26
 
-Antes de tocar nada lee `docs/ia/REGLAS.md` y `docs/ia/CONTEXTO.md`; las decisiones ya tomadas están en `docs/ia/DECISIONES.md` y
-el estado del proyecto en `docs/ia/ROADMAP.md`.
+Antes de tocar nada lee `docs/REGLAS.md` y `docs/CONTEXTO.md`; las decisiones ya tomadas están en `docs/DECISIONES.md` y
+el estado del proyecto en `docs/ROADMAP.md`.
 
 ## Comandos
 
@@ -46,4 +46,4 @@ app/src/main/java/com/android/syncpass/
 1. `:app:testDebugUnitTest`, `:app:assembleDebug` y `:app:lintDebug` sin errores.
 2. Hay pruebas para lo nuevo y fallan si se rompe la regla a propósito.
 3. No se versionó ningún secreto, dato personal ni archivo de IDE.
-4. El README y `docs/ia/ROADMAP.md` reflejan lo hecho, y lo no comprobado está declarado.
+4. El README y `docs/ROADMAP.md` reflejan lo hecho, y lo no comprobado está declarado.
