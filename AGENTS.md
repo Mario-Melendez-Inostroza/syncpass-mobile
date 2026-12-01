@@ -13,6 +13,7 @@ el estado del proyecto en `docs/ia/ROADMAP.md`.
 .\gradlew.bat :app:testDebugUnitTest    # pruebas unitarias (JVM, sin emulador)
 .\gradlew.bat :app:assembleDebug        # APK de debug
 .\gradlew.bat :app:lintDebug            # análisis estático
+.\gradlew.bat :app:jacocoLogicaReport  # cobertura de la lógica (JaCoCo); rúbrica: mínimo 30 %
 ```
 
 ## Estructura
@@ -21,15 +22,19 @@ el estado del proyecto en `docs/ia/ROADMAP.md`.
 app/src/main/java/com/android/syncpass/
   ui/          Compose + ViewModels, una carpeta por pantalla (asistencia, asistente, gestion, eventos, perfil, theme …)
   sync/        SyncEngine (lógica pura), SyncWork (WorkManager)
-  data/        RegistroRepository, Mappers, local/ (Room)
+  data/        repository/ (los repositorios que usan los ViewModels), Mappers, local/ (Room)
+  core/config/ AppConfig (URL de la API desde .env, nunca en el código)
   core/        auth/, network/ (Retrofit, DTO), qr/, TemaPrefs
   AppContainer inyección de dependencias manual
 ```
 
 ## Convenciones
 
-- **MVVM:** la pantalla (Compose) solo dibuja y avisa eventos; el ViewModel guarda el estado (`StateFlow`) y ejecuta acciones; los
-  repositorios y las APIs de Retrofit son la capa de datos.
+- **MVVM estricto:** la pantalla (Compose) solo dibuja y avisa eventos; el ViewModel guarda el estado (`StateFlow`) y ejecuta
+  acciones, y **solo conoce repositorios** (`data/repository`): ningún ViewModel importa un DAO, una API de Retrofit, `SyncEngine`
+  ni `SyncScheduler`. Los DAO (Local) y las APIs de Retrofit (Remote) quedan detrás del repositorio.
+- **Una clase por archivo para lo que se prueba o se reutiliza:** `…ViewModel.kt` y `…UiState.kt` van aparte de `…Screen.kt`.
+- **Sin URL en el código:** la URL de la API viene de `.env` → `BuildConfig` → `AppConfig`. `.env` no se versiona.
 - **Offline-first:** toda acción de registro se guarda primero en Room y se envía después; ninguna acción de terreno exige red.
 - El `uuid` de cada registro lo genera el teléfono.
 - Cambiar el esquema de Room exige una `Migration` y su prueba; no se usa `fallbackToDestructiveMigration`.

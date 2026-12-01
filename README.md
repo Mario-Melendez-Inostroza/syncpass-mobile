@@ -68,12 +68,12 @@ conversaciones anteriores; lo que está escrito en estos archivos es lo que lee 
 | Archivo | Qué contiene |
 |---|---|
 | [`AGENTS.md`](AGENTS.md) y `CLAUDE.md` | Guía de entrada: qué es el proyecto, stack, comandos, estructura, convenciones y qué comprobar antes de dar algo por terminado |
-| [`docs/ia/CONTEXTO.md`](docs/ia/CONTEXTO.md) | El caso resumido: problema, roles, datos, metas y restricciones |
-| [`docs/ia/REGLAS.md`](docs/ia/REGLAS.md) | **Instrucciones y restricciones**: sin datos personales, sin secretos, autorización en el servidor, pruebas obligatorias, las acciones de permisos las ejecuta una persona |
-| [`docs/ia/ROADMAP.md`](docs/ia/ROADMAP.md) | Fases del proyecto con su estado real y lo pendiente |
-| [`docs/ia/DECISIONES.md`](docs/ia/DECISIONES.md) | Decisiones de diseño con su porqué (offline-first, idempotencia, roles, sin datos personales…) |
-| [`docs/ia/FLUJO-DE-TRABAJO.md`](docs/ia/FLUJO-DE-TRABAJO.md) | El ciclo de trabajo, quién hace qué y cómo se verifica lo que escribe la IA |
-| [`docs/ia/PROMPTS.md`](docs/ia/PROMPTS.md) | Plantillas de instrucciones por tipo de tarea (funcionalidad, error, pruebas, revisión, despliegue) |
+| [`docs/ia/CONTEXTO.md`](docs/CONTEXTO.md) | El caso resumido: problema, roles, datos, metas y restricciones |
+| [`docs/ia/REGLAS.md`](docs/REGLAS.md) | **Instrucciones y restricciones**: sin datos personales, sin secretos, autorización en el servidor, pruebas obligatorias, las acciones de permisos las ejecuta una persona |
+| [`docs/ia/ROADMAP.md`](docs/ROADMAP.md) | Fases del proyecto con su estado real y lo pendiente |
+| [`docs/ia/DECISIONES.md`](docs/DECISIONES.md) | Decisiones de diseño con su porqué (offline-first, idempotencia, roles, sin datos personales…) |
+| [`docs/ia/FLUJO-DE-TRABAJO.md`](docs/FLUJO-DE-TRABAJO.md) | El ciclo de trabajo, quién hace qué y cómo se verifica lo que escribe la IA |
+| [`docs/ia/PROMPTS.md`](docs/PROMPTS.md) | Plantillas de instrucciones por tipo de tarea (funcionalidad, error, pruebas, revisión, despliegue) |
 
 **El ciclo de cada tarea:** especificar → la IA propone un plan y una persona lo aprueba → implementar en pasos pequeños →
 **verificar ejecutando** (compilación, pruebas, lint, prueba real contra la nube) → una persona revisa el cambio → Pull Request con
@@ -119,21 +119,23 @@ con validación en el formulario antes de enviar y el mensaje del servidor cuand
 | **Asistentes** | Tipo e inscripción; alta de 1 a 200 de una vez ("edición de estudiantes del curso") | El código lo genera el servidor; no se elimina a quien tiene asistencias |
 
 Además, el **asistente** tiene su propio flujo de inscripción (inscribirse y cancelar). Código en `ui/gestion/`
-(`GestionFormularios.kt` validaciones, `GestionViewModels.kt` lógica, `GestionScreens.kt` pantallas).
+(`GestionFormularios.kt` validaciones, `MantenedorViewModel.kt` y un ViewModel por mantenedor para la lógica,
+`GestionScreens.kt` pantallas).
 
 ## Arquitectura de la app (MVVM)
 
 ```
- Pantalla (Compose)  ──►  ViewModel  ──►  Repositorio / API  ──►  Room (local)  o  Retrofit (servidor)
-   solo dibuja            estado y reglas   un solo lugar para       base en el teléfono   backend Spring
-   y avisa eventos        de la pantalla    los datos
+ Pantalla (Compose)  ──►  ViewModel  ──►  Repository  ──►  Local: DAO de Room    (base en el teléfono)
+   solo dibuja            estado y reglas   único punto    Remote: API de Retrofit (backend Spring)
+   y avisa eventos        de la pantalla    de datos
 ```
 
 | Capa | Qué hace | Dónde |
 |---|---|---|
 | **View** | Dibuja el estado y avisa los toques. No toma decisiones | `ui/**/…Screen.kt` |
-| **ViewModel** | Guarda el estado de la pantalla (`StateFlow`), ejecuta las acciones, sobrevive a girar la pantalla | `ui/**/…ViewModel.kt` |
-| **Model / datos** | `RegistroRepository` (reglas de marcación), `SyncEngine` (sincronización), Room (`data/local`), DTO de red (`core/network`) | `data/`, `sync/`, `core/` |
+| **ViewModel** | Guarda el estado de la pantalla (`StateFlow`, un `…UiState` por pantalla), ejecuta las acciones, sobrevive a girar la pantalla. **Solo conoce repositorios**: nunca un DAO ni una API de Retrofit | `ui/**/…ViewModel.kt`, `ui/**/…UiState.kt` |
+| **Repository** | Único punto de acceso a los datos. Decide si algo sale de Room (Local) o del servidor (Remote). `RegistroRepository` (reglas de marcación), `CatalogoRepository`, `SincronizacionRepository`, `UbicacionRepository`, `MiCuentaRepository`, `ResumenRepository`, `GestionRepository` y `AuthRepository` | `data/repository/`, `core/auth/` |
+| **Local / Remote** | Room: entidades y DAO. Retrofit: interfaces de la API y DTO. Más `SyncEngine` (sincronización) | `data/local/`, `core/network/`, `sync/` |
 
 La capa de red separa también **interfaz → implementación**: `GestionApi`, `SyncPassApi`… son interfaces y Retrofit
 genera la implementación; en las pruebas se sustituyen por dobles, sin servidor.
@@ -211,7 +213,8 @@ real la hace el servidor en cada petición.
 ```
 ui/            Compose + ViewModels (una carpeta por pantalla). Navegación en Navegacion.kt
 sync/          SyncEngine (lógica pura), SyncWork (WorkManager), SyncEstado, SyncPrefs
-data/          RegistroRepository (reglas de marcación/encuesta), Mappers, local/ (Room)
+data/          repository/ (los repositorios que usan los ViewModels), Mappers, local/ (Room)
+core/config/   AppConfig: la URL de la API (nunca escrita en el código; viene de .env)
 core/          auth/ (tokens, JWT, login), network/ (Retrofit, DTOs), qr/, Plataforma.kt (GPS, notificaciones)
 AppContainer   inyección de dependencias manual (sin Hilt: el caso no lo exige)
 ```
@@ -247,23 +250,28 @@ Desde la terminal:
 .\gradlew.bat :app:assembleDebug          # APK de debug
 .\gradlew.bat :app:testDebugUnitTest      # pruebas unitarias (JVM, sin emulador)
 .\gradlew.bat :app:lintDebug              # análisis estático
+.\gradlew.bat :app:jacocoLogicaReport    # cobertura de la lógica (reporte HTML en app/build/reports/jacoco/)
+.\gradlew.bat :app:createDebugUnitTestCoverageReport   # cobertura completa, con Compose (app/build/reports/coverage/)
 .\gradlew.bat :app:assembleRelease -PSYNCPASS_API_URL=https://xxxx.execute-api.us-east-1.amazonaws.com/
 ```
 
-Sin `-PSYNCPASS_API_URL`, el release apunta a `https://api-gateway.syncpass.invalid/` a propósito: falla de forma
-evidente en lugar de apuntar a un dominio que parezca real.
+Sin URL configurada (ni `.env`, ni `-PSYNCPASS_API_URL`), el release apunta a `https://api-gateway.syncpass.invalid/`
+a propósito: falla de forma evidente en lugar de apuntar a un dominio que parezca real.
 
 En un teléfono físico la URL de debug por defecto no sirve (`10.0.2.2` es solo del emulador). Para apuntar al API
-Gateway sin tocar el código, define `SYNCPASS_API_URL=https://<api-gateway>/` en `~/.gradle/gradle.properties`
-(o pásalo con `-PSYNCPASS_API_URL`). Lo respetan las compilaciones debug y release.
+Gateway sin tocar el código, copia `.env.example` a `.env` (en la raíz; no se sube a Git) y escribe
+`API_BASE_URL=https://<api-gateway>/`. Lo respetan las compilaciones debug y release. La URL viaja
+`.env` → `BuildConfig.API_BASE_URL` → `AppConfig.apiBaseUrl`. Orden de prioridad: `.env`, variable de entorno
+`API_BASE_URL`, propiedad de Gradle `SYNCPASS_API_URL` (`-P` o `~/.gradle/gradle.properties`) y, por último,
+el valor por defecto de cada tipo de build.
 
 ## Instalarla en un teléfono real
 
 Es la forma de probar de verdad la cámara, el GPS y el modo avión.
 
-1. **Apunta la app al backend.** Crea `~/.gradle/gradle.properties` (en Windows, `C:\Users\<tu usuario>\.gradle\`) con una
-   línea: `SYNCPASS_API_URL=https://<api-gateway>/` (con la barra final). No se sube a Git ni lleva secretos. Luego, en
-   Android Studio, *Sync Project with Gradle Files*.
+1. **Apunta la app al backend.** Copia `.env.example` a `.env` (en la raíz del proyecto) y escribe
+   `API_BASE_URL=https://<api-gateway>/` (con la barra final). No se sube a Git ni lleva secretos. Luego, en
+   Android Studio, *Sync Project with Gradle Files*. (También sirve `SYNCPASS_API_URL` en `~/.gradle/gradle.properties`.)
 2. **Activa la depuración USB**: Ajustes → Acerca del teléfono → toca 7 veces *Número de compilación*; después Ajustes →
    Opciones de desarrollador → *Depuración por USB*. Conecta el cable (de datos, no solo de carga) y acepta el aviso.
 3. Elige tu teléfono arriba y pulsa **Run**. La app queda instalada y se puede desconectar el cable.
