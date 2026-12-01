@@ -1,5 +1,7 @@
 package com.android.syncpass.ui.gestion
 
+import com.android.syncpass.data.remote.GestionRemoteDataSource
+import com.android.syncpass.data.remote.SyncRemoteDataSource
 import com.android.syncpass.core.network.ApiResponse
 import com.android.syncpass.core.network.AsistenteAltaRequest
 import com.android.syncpass.core.network.AsistenteEdicionRequest
@@ -170,7 +172,7 @@ class MantenedoresViewModelTest {
             ProyectoDto(id = 2, titulo = "Nuevo", fechaInicio = "2026-09-01"),
         )
 
-        val vm = ProyectosViewModel(GestionRepository(sync, FakeGestionApi()))
+        val vm = ProyectosViewModel(GestionRepository(SyncRemoteDataSource(sync), GestionRemoteDataSource(FakeGestionApi())))
 
         assertFalse(vm.ui.value.cargando)
         assertEquals(listOf("Nuevo", "Viejo"), vm.ui.value.items.map { it.titulo })
@@ -181,7 +183,7 @@ class MantenedoresViewModelTest {
     fun `crear un proyecto lo envia, recarga la lista y cierra el formulario`() {
         val sync = catalogoCon(ProyectoDto(id = 1, titulo = "Uno"))
         val api = FakeGestionApi()
-        val vm = ProyectosViewModel(GestionRepository(sync, api))
+        val vm = ProyectosViewModel(GestionRepository(SyncRemoteDataSource(sync), GestionRemoteDataSource(api)))
         var cerrado = false
 
         vm.crear(reqProyecto) { cerrado = true }
@@ -196,7 +198,7 @@ class MantenedoresViewModelTest {
     @Test
     fun `editar y eliminar un proyecto llaman a su id`() {
         val api = FakeGestionApi()
-        val vm = ProyectosViewModel(GestionRepository(catalogoCon(), api))
+        val vm = ProyectosViewModel(GestionRepository(SyncRemoteDataSource(catalogoCon()), GestionRemoteDataSource(api)))
 
         vm.editar(4, reqProyecto) {}
         vm.eliminar(4)
@@ -208,7 +210,7 @@ class MantenedoresViewModelTest {
     @Test
     fun `un 409 muestra el motivo del servidor y no cierra el formulario`() {
         val api = FakeGestionApi().apply { falla = { conflicto("No se puede eliminar un proyecto con eventos.") } }
-        val vm = ProyectosViewModel(GestionRepository(catalogoCon(ProyectoDto(id = 1, titulo = "Uno")), api))
+        val vm = ProyectosViewModel(GestionRepository(SyncRemoteDataSource(catalogoCon(ProyectoDto(id = 1, titulo = "Uno"))), GestionRemoteDataSource(api)))
         var cerrado = false
 
         vm.crear(reqProyecto) { cerrado = true }
@@ -228,7 +230,7 @@ class MantenedoresViewModelTest {
         )
         val api = FakeGestionApi()
 
-        val vm = EventosGestionViewModel(GestionRepository(sync, api))
+        val vm = EventosGestionViewModel(GestionRepository(SyncRemoteDataSource(sync), GestionRemoteDataSource(api)))
         vm.crear(
             EventoRequest(1, "Otro", "2026-11-06T18:00:00Z", 30, null, null, null, null, 200),
         ) {}
@@ -241,7 +243,7 @@ class MantenedoresViewModelTest {
     @Test
     fun `los asistentes se listan y se crean varios de una vez`() {
         val api = FakeGestionApi()
-        val vm = AsistentesGestionViewModel(GestionRepository(FakeSyncApi(), api))
+        val vm = AsistentesGestionViewModel(GestionRepository(SyncRemoteDataSource(FakeSyncApi()), GestionRemoteDataSource(api)))
         assertEquals("INS-000001", vm.ui.value.items.single().codigo)
 
         vm.crear("DOCENTE", "INSCRITO", 5) {}
@@ -259,7 +261,7 @@ class MantenedoresViewModelTest {
     fun `un 403 al cargar explica que falta el grupo COORDINADOR`() {
         val api = FakeGestionApi().apply { falla = { HttpException(Response.error<Any>(403, "".toResponseBody())) } }
 
-        val vm = AsistentesGestionViewModel(GestionRepository(FakeSyncApi(), api))
+        val vm = AsistentesGestionViewModel(GestionRepository(SyncRemoteDataSource(FakeSyncApi()), GestionRemoteDataSource(api)))
 
         assertTrue(vm.ui.value.error!!.contains("COORDINADOR"))
         assertTrue(vm.ui.value.items.isEmpty())

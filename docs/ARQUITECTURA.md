@@ -218,7 +218,8 @@ flowchart TB
 |---|---|---|---|
 | **View** | `ui/**/*Screen.kt`, `ui/componentes/`, `ui/Navegacion.kt` | Dibujar el estado y avisar los toques | No toma decisiones; no conoce repositorios ni DAOs |
 | **ViewModel** | `ui/**/*ViewModel.kt` y `*UiState.kt` | Guardar el estado de la pantalla (`StateFlow`) y ejecutar las acciones; sobrevive a girar la pantalla | **Solo conoce repositorios** (comprobado: ningún ViewModel importa un DAO, una API de Retrofit, `SyncEngine` ni `SyncScheduler`) |
-| **Repository** | `data/repository/` (7) y `core/auth/AuthRepository.kt` | Único punto de acceso a los datos; decide si algo sale de Room o del servidor | Los ViewModels no saben de dónde vienen los datos |
+| **Repository** | `data/repository/` (7) y `core/auth/AuthRepository.kt` | Único punto de acceso a los datos; decide si algo sale de Room o del servidor | Los ViewModels no saben de dónde vienen los datos; los repositorios dependen de **Datasource**, no de un DAO ni de Retrofit |
+| **Datasource** | `data/local/LocalDataSources.kt` y `data/remote/RemoteDataSources.kt` | Envuelven cada DAO de Room (Local) y cada API de Retrofit (Remote) y exponen sus mismas operaciones | Es lo único que el Repository usa para tocar Room o la red |
 | **Local** | `data/local/` (Room), DataStore | Persistencia en el teléfono: catálogo, asistencias y encuestas pendientes (Room); tokens cifrados (DataStore + Keystore); preferencias de sincronización y de tema | Todo registro de terreno se guarda aquí **primero** |
 | **Remote** | `core/network/` | Retrofit, DTO e interceptores; renovación automática del token | La cabecera `Authorization` la pone el interceptor, nunca el código de las pantallas |
 | **Sync** | `sync/` | Enviar lo pendiente por lotes y descargar el catálogo; reintentar con WorkManager | Un `uuid` generado en el teléfono hace cada envío idempotente |
@@ -248,7 +249,8 @@ flowchart TB
   datos vacíos responde 400.
 - **RLS y Data API de Supabase:** no revisados. La base solo la usa la API, no los clientes.
 - **Validación de `aud` y `token_use` del JWT** en la API: pendiente (mejora de seguridad registrada).
-- **Capa `Datasource` separada:** los repositorios usan directamente las interfaces de Retrofit y los DAO de Room. La rúbrica nombra
-  `Datasource`; está pendiente de confirmar con el profesor si debe ser una clase propia.
+- **Capa `Datasource`:** agregada el 1-dic (la rúbrica la nombra; el proyecto de referencia del profesor no la tiene). Son envoltorios finos
+  por delegación (`class CatalogoLocalDataSource(dao: CatalogoDao) : CatalogoDao by dao`): no agregan lógica. `SyncEngine` y `SyncEstado`
+  (capa de sincronización, no de pantallas) siguen usando los DAO directamente.
 - **Equivalencia de perfiles** con la rúbrica (Estudiante, Docente, Voluntario): ver C1; el perfil «Administrador» no existe.
 - Los diagramas describen lo implementado hoy; si cambia la arquitectura, se actualizan en el mismo commit.

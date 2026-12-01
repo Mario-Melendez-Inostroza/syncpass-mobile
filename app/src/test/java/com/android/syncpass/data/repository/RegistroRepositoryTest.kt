@@ -1,5 +1,8 @@
 package com.android.syncpass.data.repository
 
+import com.android.syncpass.data.local.AsistenciaLocalDataSource
+import com.android.syncpass.data.local.CatalogoLocalDataSource
+import com.android.syncpass.data.local.EncuestaLocalDataSource
 import com.android.syncpass.core.Coordenadas
 import com.android.syncpass.data.local.AsistenteEntity
 import com.android.syncpass.data.local.EstadoSync
@@ -35,7 +38,7 @@ class RegistroRepositoryTest {
         asistencias = FakeAsistenciaDao()
         encuestas = FakeEncuestaDao()
         reloj = RelojFijo()
-        repo = RegistroRepository(catalogo, asistencias, encuestas, reloj, UuidSecuencial())
+        repo = RegistroRepository(CatalogoLocalDataSource(catalogo), AsistenciaLocalDataSource(asistencias), EncuestaLocalDataSource(encuestas), reloj, UuidSecuencial())
     }
 
     private fun marcar(asistente: Long = 340, evento: Long = 1, coordenadas: Coordenadas? = null) =

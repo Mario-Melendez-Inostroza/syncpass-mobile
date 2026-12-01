@@ -1,5 +1,8 @@
 package com.android.syncpass.ui
 
+import com.android.syncpass.data.local.AsistenciaLocalDataSource
+import com.android.syncpass.data.local.CatalogoLocalDataSource
+import com.android.syncpass.data.local.EncuestaLocalDataSource
 import com.android.syncpass.core.Coordenadas
 import com.android.syncpass.core.UbicacionProvider
 import com.android.syncpass.data.repository.RegistroRepository
@@ -58,7 +61,7 @@ class AltaEnTerrenoViewModelTest {
     private fun vm(evento: Long = 1) = MarcarViewModel(
         eventoId = evento,
         sub = sub,
-        registro = RegistroRepository(catalogo, asistencias, FakeEncuestaDao(), RelojFijo(), UuidSecuencial()),
+        registro = RegistroRepository(CatalogoLocalDataSource(catalogo), AsistenciaLocalDataSource(asistencias), EncuestaLocalDataSource(FakeEncuestaDao()), RelojFijo(), UuidSecuencial()),
         catalogo = catalogoRepositoryDePrueba(catalogo, asistencias),
         ubicacion = UbicacionRepository(ubicacion),
         sincronizacion = sincronizacionDePrueba(catalogo, asistencias, planificador),

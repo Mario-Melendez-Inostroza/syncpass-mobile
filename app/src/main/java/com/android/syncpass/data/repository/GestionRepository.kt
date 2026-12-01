@@ -6,17 +6,17 @@ import com.android.syncpass.core.network.AsistenteEdicionRequest
 import com.android.syncpass.core.network.AsistenteFilaDto
 import com.android.syncpass.core.network.CatalogoDto
 import com.android.syncpass.core.network.EventoRequest
-import com.android.syncpass.core.network.GestionApi
 import com.android.syncpass.core.network.ProyectoRequest
-import com.android.syncpass.core.network.SyncPassApi
+import com.android.syncpass.data.remote.GestionRemoteDataSource
+import com.android.syncpass.data.remote.SyncRemoteDataSource
 
 /**
  * Mantenedores del coordinador: proyectos, eventos y asistentes. Necesitan conexión. La lista de proyectos y
  * eventos viene del catálogo del servidor (no de Room) para ver lo vigente.
  */
 class GestionRepository(
-    private val sync: SyncPassApi,
-    private val api: GestionApi,
+    private val sync: SyncRemoteDataSource,
+    private val api: GestionRemoteDataSource,
 ) {
     /** El catálogo completo del servidor, o null si respondió sin datos. */
     suspend fun catalogo(): CatalogoDto? = sync.catalogo(null).data

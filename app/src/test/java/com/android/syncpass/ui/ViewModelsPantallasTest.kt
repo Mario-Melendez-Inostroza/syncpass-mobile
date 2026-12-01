@@ -1,5 +1,9 @@
 package com.android.syncpass.ui
 
+import com.android.syncpass.data.local.AsistenciaLocalDataSource
+import com.android.syncpass.data.local.CatalogoLocalDataSource
+import com.android.syncpass.data.local.EncuestaLocalDataSource
+import com.android.syncpass.data.remote.MiCuentaRemoteDataSource
 import com.android.syncpass.core.auth.AuthRepository
 import com.android.syncpass.core.auth.Tokens
 import com.android.syncpass.core.network.NetworkFactory
@@ -95,7 +99,7 @@ class ViewModelsPantallasTest {
 
     private fun sincronizacion() = sincronizacionDePrueba(catalogoDao, asistenciaDao, planificador, encuestaDao, sub = sub)
 
-    private fun registro() = RegistroRepository(catalogoDao, asistenciaDao, encuestaDao, RelojFijo(), UuidSecuencial())
+    private fun registro() = RegistroRepository(CatalogoLocalDataSource(catalogoDao), AsistenciaLocalDataSource(asistenciaDao), EncuestaLocalDataSource(encuestaDao), RelojFijo(), UuidSecuencial())
 
     /** Los flujos con `stateIn(WhileSubscribed)` solo calculan mientras alguien los observa. */
     private fun <T> StateFlow<T>.activar(): Job = CoroutineScope(Dispatchers.Unconfined).launch { collect { } }
@@ -194,7 +198,7 @@ class ViewModelsPantallasTest {
     fun `los talleres se cargan al abrir la pantalla`() {
         val api = FakeMiCuentaApi().apply { talleres = listOf(taller) }
 
-        val vm = TalleresViewModel(MiCuentaRepository(api))
+        val vm = TalleresViewModel(MiCuentaRepository(MiCuentaRemoteDataSource(api)))
 
         assertFalse(vm.ui.value.cargando)
         assertEquals(listOf("Uno"), vm.ui.value.talleres.map { it.nombre })
@@ -204,7 +208,7 @@ class ViewModelsPantallasTest {
     @Test
     fun `sin conexion los talleres avisan y se pueden recargar`() {
         val api = FakeMiCuentaApi().apply { falloDeLectura = IOException("sin red") }
-        val vm = TalleresViewModel(MiCuentaRepository(api))
+        val vm = TalleresViewModel(MiCuentaRepository(MiCuentaRemoteDataSource(api)))
         assertTrue(vm.ui.value.error!!.contains("Sin conexión"))
 
         api.falloDeLectura = null
@@ -218,7 +222,7 @@ class ViewModelsPantallasTest {
     @Test
     fun `inscribirse avisa, recarga la lista y no queda ocupado`() {
         val api = FakeMiCuentaApi().apply { talleres = listOf(taller) }
-        val vm = TalleresViewModel(MiCuentaRepository(api))
+        val vm = TalleresViewModel(MiCuentaRepository(MiCuentaRemoteDataSource(api)))
 
         vm.cambiarInscripcion(taller)
 
@@ -231,7 +235,7 @@ class ViewModelsPantallasTest {
     fun `quien ya esta inscrito cancela su inscripcion`() {
         val inscrito = taller.copy(inscrito = true)
         val api = FakeMiCuentaApi().apply { talleres = listOf(inscrito) }
-        val vm = TalleresViewModel(MiCuentaRepository(api))
+        val vm = TalleresViewModel(MiCuentaRepository(MiCuentaRemoteDataSource(api)))
 
         vm.cambiarInscripcion(inscrito)
 
@@ -245,7 +249,7 @@ class ViewModelsPantallasTest {
             talleres = listOf(taller)
             falloDeEscritura = error409("No quedan cupos")
         }
-        val vm = TalleresViewModel(MiCuentaRepository(api))
+        val vm = TalleresViewModel(MiCuentaRepository(MiCuentaRemoteDataSource(api)))
 
         vm.cambiarInscripcion(taller)
 
@@ -257,7 +261,7 @@ class ViewModelsPantallasTest {
     @Test
     fun `la credencial carga el perfil y avisa si falla`() {
         val api = FakeMiCuentaApi()
-        val vm = CredencialViewModel(MiCuentaRepository(api))
+        val vm = CredencialViewModel(MiCuentaRepository(MiCuentaRemoteDataSource(api)))
         assertEquals(7L, vm.ui.value.perfil?.id)
         assertFalse(vm.ui.value.cargando)
 

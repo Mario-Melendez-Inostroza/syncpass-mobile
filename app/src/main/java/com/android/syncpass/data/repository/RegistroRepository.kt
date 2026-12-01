@@ -5,11 +5,11 @@ import com.android.syncpass.core.Coordenadas
 import com.android.syncpass.core.GeneradorUuid
 import com.android.syncpass.core.Reloj
 import com.android.syncpass.data.Transaccion
-import com.android.syncpass.data.local.AsistenciaDao
+import com.android.syncpass.data.local.AsistenciaLocalDataSource
 import com.android.syncpass.data.local.AsistenciaEntity
 import com.android.syncpass.data.local.AsistenteEntity
-import com.android.syncpass.data.local.CatalogoDao
-import com.android.syncpass.data.local.EncuestaDao
+import com.android.syncpass.data.local.CatalogoLocalDataSource
+import com.android.syncpass.data.local.EncuestaLocalDataSource
 import com.android.syncpass.data.local.EncuestaEntity
 import com.android.syncpass.data.local.EstadoSync
 
@@ -40,9 +40,9 @@ sealed interface ResultadoEncuesta {
  * Quien llama pide después una sincronización (SyncScheduler.solicitarAhora) para que viaje cuando se pueda.
  */
 class RegistroRepository(
-    private val catalogoDao: CatalogoDao,
-    private val asistenciaDao: AsistenciaDao,
-    private val encuestaDao: EncuestaDao,
+    private val catalogoDao: CatalogoLocalDataSource,
+    private val asistenciaDao: AsistenciaLocalDataSource,
+    private val encuestaDao: EncuestaLocalDataSource,
     private val reloj: Reloj,
     private val uuid: GeneradorUuid,
     private val transaccion: Transaccion = Transaccion.EnLinea,

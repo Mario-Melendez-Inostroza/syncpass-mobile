@@ -1,5 +1,10 @@
 package com.android.syncpass.data.repository
 
+import com.android.syncpass.data.local.AsistenciaLocalDataSource
+import com.android.syncpass.data.local.CatalogoLocalDataSource
+import com.android.syncpass.data.remote.GestionRemoteDataSource
+import com.android.syncpass.data.remote.MiCuentaRemoteDataSource
+import com.android.syncpass.data.remote.SyncRemoteDataSource
 import com.android.syncpass.core.Coordenadas
 import com.android.syncpass.core.UbicacionProvider
 import com.android.syncpass.core.network.ApiResponse
@@ -65,7 +70,7 @@ class RepositoriosTest {
     @Test
     fun `el catalogo ofrece eventos, evento, asistentes y asistencias sin exponer los DAO`() = runBlocking {
         asistenciaDao.insertar(asistencia("u1"))
-        val repo = CatalogoRepository(catalogoDao, asistenciaDao)
+        val repo = CatalogoRepository(CatalogoLocalDataSource(catalogoDao), AsistenciaLocalDataSource(asistenciaDao))
 
         assertEquals(listOf("Taller"), repo.observarEventos().first().map { it.evento.nombre })
         assertEquals("Taller", repo.observarEvento(1).first()?.nombre)
@@ -78,7 +83,7 @@ class RepositoriosTest {
     @Test
     fun `el catalogo busca una asistencia por uuid y un asistente por id`() = runBlocking {
         asistenciaDao.insertar(asistencia("u1"))
-        val repo = CatalogoRepository(catalogoDao, asistenciaDao)
+        val repo = CatalogoRepository(CatalogoLocalDataSource(catalogoDao), AsistenciaLocalDataSource(asistenciaDao))
 
         assertNotNull(repo.asistencia("u1"))
         assertNull(repo.asistencia("no-existe"))
@@ -180,7 +185,7 @@ class RepositoriosTest {
     @Test
     fun `mi cuenta entrega el perfil, los talleres y gestiona la inscripcion`() = runBlocking {
         val api = MiCuentaFalsa()
-        val repo = MiCuentaRepository(api)
+        val repo = MiCuentaRepository(MiCuentaRemoteDataSource(api))
 
         assertEquals(7L, repo.perfil()?.id)
         assertEquals(listOf("Uno"), repo.talleres().map { it.nombre })
@@ -198,7 +203,7 @@ class RepositoriosTest {
             alResumen = { ApiResponse(true, ResumenEventoDto(eventoId = it, totalMarcados = 18)) }
         }
 
-        val respuesta = ResumenRepository(api).resumenDelEvento(12)
+        val respuesta = ResumenRepository(SyncRemoteDataSource(api)).resumenDelEvento(12)
 
         assertEquals(12L, respuesta.data?.eventoId)
         assertEquals(18L, respuesta.data?.totalMarcados)
@@ -263,7 +268,7 @@ class RepositoriosTest {
     @Test
     fun `la gestion lee el catalogo del servidor sin pedir solo lo nuevo y lista asistentes`() = runBlocking {
         val sync = FakeSyncApi()
-        val repo = GestionRepository(sync, GestionFalsa())
+        val repo = GestionRepository(SyncRemoteDataSource(sync), GestionRemoteDataSource(GestionFalsa()))
 
         assertNotNull(repo.catalogo())
         assertEquals(listOf<String?>(null), sync.desdeRecibidos)
@@ -273,7 +278,7 @@ class RepositoriosTest {
     @Test
     fun `la gestion envia cada escritura a su ruta con su id`() = runBlocking {
         val api = GestionFalsa()
-        val repo = GestionRepository(FakeSyncApi(), api)
+        val repo = GestionRepository(SyncRemoteDataSource(FakeSyncApi()), GestionRemoteDataSource(api))
         val proyecto = ProyectoRequest("Nuevo", null, "Tecnología", "U1", "2026-11-01", null, "PLANIFICADO")
         val evento = EventoRequest(1, "Taller", "2026-11-05T15:00:00Z", 30, null, "Sede", null, null, 200)
 
