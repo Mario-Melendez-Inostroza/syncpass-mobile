@@ -234,6 +234,55 @@ flowchart TB
 5. `SyncEngine` sube los lotes en orden (asistentes nuevos → asistencias → encuestas) y marca cada registro `SINCRONIZADO` o
    `FALLIDO` con su motivo. El botón **Sincronizar ahora** hace lo mismo a mano.
 
+### Secuencia: inicio de sesión y renovación de token
+
+```mermaid
+sequenceDiagram
+    actor U as Usuario
+    participant App as App (LoginViewModel)
+    participant API as API Gateway + EC2
+    participant Cog as Cognito
+    U->>App: correo y contraseña
+    App->>API: POST /api/auth/login
+    API->>Cog: autenticar
+    Cog-->>API: access, id y refresh token + grupo
+    API-->>App: tokens y rol (COORDINADOR, MONITOR o ASISTENTE)
+    App->>App: guarda los tokens cifrados (DataStore + Keystore)
+    Note over App,API: Cada llamada lleva Authorization: Bearer access token
+    App->>API: GET /api/sync/catalogo
+    API-->>App: 401 (token vencido)
+    App->>API: POST /api/auth/refresh (refresh token)
+    API-->>App: access token nuevo
+    App->>API: repite la llamada original
+    API-->>App: 200 con el catálogo
+```
+
+### Secuencia: sincronización por lotes
+
+```mermaid
+sequenceDiagram
+    participant VM as ViewModel
+    participant Rep as Repository
+    participant Room as Room
+    participant WM as WorkManager
+    participant SE as SyncEngine
+    participant API as API
+    VM->>Rep: marcar asistencia
+    Rep->>Room: guarda con estadoSync = PENDIENTE y uuid propio
+    Rep->>WM: solicitarEnvio()
+    WM->>SE: cuando hay conexión
+    SE->>API: POST /api/sync/asistentes (nuevos)
+    SE->>API: POST /api/sync/asistencias
+    SE->>API: POST /api/sync/encuestas
+    API-->>SE: ACEPTADO, DUPLICADO o RECHAZADO por registro
+    SE->>Room: SINCRONIZADO o FALLIDO con motivo
+    SE->>API: GET /api/sync/catalogo
+    API-->>SE: catálogo incremental
+    SE->>Room: actualiza el catálogo
+```
+
+Estos dos diagramas están escritos en Mermaid (GitHub los dibuja); no se exportaron a imagen como los C4.
+
 ### Seguridad y configuración
 
 - Los tokens se guardan **cifrados** (DataStore + Android Keystore); el registro HTTP solo existe en debug y oculta `Authorization`.

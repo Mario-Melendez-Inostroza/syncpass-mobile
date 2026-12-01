@@ -59,7 +59,7 @@ Cada rol se decide por el grupo del token (`cognito:groups`) y el servidor respo
 | **RF-20** | Ver los **talleres próximos** con cupos disponibles; **inscribirse y cancelar** (409 si no hay cupo, ya está inscrito o el taller ya ocurrió) | Asistente | Media | U |
 | **RF-21** | Mostrar la **credencial QR propia** | Asistente | Media | U · sin verificar con lector |
 | **RF-22** | **Cerrar sesión** sin perder los registros pendientes de ese usuario | Todos | Media | U |
-| **RF-23** | **Recuperar la contraseña** | Todos | Baja | API: existe pero **sin prueba automática**; app y web: **no implementado** |
+| **RF-23** | **Recuperar la contraseña** | Todos | Baja | API: existe pero **sin prueba automática**; web: **implementado** (`/#/recuperar`; no se prueba contra el backend real por decisión del estudiante); app: **no implementado** |
 | **RF-24** | **Panel web** del coordinador: ingreso, proyectos, eventos, quórum, asistentes, credenciales e informe | Coordinador | Alta | U (223 pruebas); sin verificar contra el servidor real |
 
 ## 4. Requerimientos no funcionales (RNF)

@@ -328,7 +328,7 @@ resto. Los nombres de campo se comprobaron mecánicamente contra los DTO del bac
 
 ## Pruebas
 
-153 pruebas unitarias, 0 fallos. Cubren, sin emulador:
+198 pruebas unitarias, 0 fallos (más 3 instrumentadas de migración de Room en emulador). Cobertura de la lógica 82 % de líneas (`jacocoLogicaReport`); la cobertura completa con Compose es 28,3 %. Cubren, sin emulador:
 
 - **Autenticación** (`AuthFlowTest`): login, errores del backend, rol inválido, y los cinco escenarios de renovación
   de token contra un servidor simulado (renueva y repite, sesión terminada, sin red, error 500, sin bucle).
@@ -356,8 +356,7 @@ marcación visible en el panel web (clasificada "fuera del radio", lo que confir
 
 - Las pantallas de **Gestión** (los tres mantenedores): compilan y tienen pruebas unitarias de su lógica, pero no se han abierto en un teléfono.
 - La **alta en terreno** ("Agregar persona sin inscripción") y su reemplazo por el id real: solo hay pruebas unitarias.
-- La **migración de Room v1 → v2**: `MigracionRoomTest` está escrita y compila, pero es instrumentada y necesita un
-  teléfono o emulador conectado (`./gradlew :app:connectedDebugAndroidTest`); no se ha ejecutado.
+- La **migración de Room**: las 3 pruebas instrumentadas pasaron en emulador el 1-dic; falta verla en un teléfono con datos reales.
 - La **cámara y la lectura real del QR** (CameraX + ML Kit) y su permiso.
 - **Android Keystore** (en la JVM se sustituye por un doble).
 - **La apariencia**: diseño, modo oscuro, tamaños en pantallas pequeñas.
