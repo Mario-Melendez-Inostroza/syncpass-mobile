@@ -1,8 +1,28 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    jacoco
 }
+
+// La URL de la API nunca queda escrita en el código: .env -> BuildConfig.API_BASE_URL -> AppConfig.
+// `.env` está en la raíz del proyecto, no se versiona (ver .env.example) y es opcional.
+val envProps = Properties().apply {
+    val texto = providers.fileContents(rootProject.layout.projectDirectory.file(".env")).asText.orNull
+    if (texto != null) load(texto.reader())
+}
+
+/**
+ * Prioridad: `.env` > variable de entorno API_BASE_URL > propiedad de Gradle SYNCPASS_API_URL (-P o
+ * ~/.gradle/gradle.properties) > [porDefecto], que depende del tipo de build.
+ */
+fun apiBaseUrl(porDefecto: String): String =
+    envProps.getProperty("API_BASE_URL")
+        ?: System.getenv("API_BASE_URL")
+        ?: (project.findProperty("SYNCPASS_API_URL") as String?)
+        ?: porDefecto
 
 android {
     namespace = "com.android.syncpass"
@@ -20,19 +40,40 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Firma de la app (guia-firmando-aab). Las credenciales viven en app/keystore/upload-keystore.properties,
+    // que NO se versiona. Los valores por defecto vacíos permiten compilar debug sin credenciales; el release
+    // falla con un mensaje de contraseña incorrecta si falta ese archivo.
+    val keystorePropertiesFile = file("keystore/upload-keystore.properties")
+    val keystoreProperties = Properties()
+    if (keystorePropertiesFile.exists()) {
+        keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
+    }
+
+    signingConfigs {
+        create("upload") {
+            storeFile = file(keystoreProperties.getProperty("storeFile", "keystore/upload-keystore.jks"))
+            storePassword = keystoreProperties.getProperty("storePassword", "")
+            keyAlias = keystoreProperties.getProperty("keyAlias", "upload")
+            keyPassword = keystoreProperties.getProperty("keyPassword", "")
+        }
+    }
+
     buildTypes {
         debug {
             // 10.0.2.2 es el host de la máquina de desarrollo visto desde el emulador de Android Studio.
-            // Para probar contra el API Gateway real sin tocar el código: SYNCPASS_API_URL en ~/.gradle/gradle.properties.
-            val url = (project.findProperty("SYNCPASS_API_URL") as String?) ?: "http://10.0.2.2:8080/"
+            // Para probar contra el API Gateway real sin tocar el código: API_BASE_URL en `.env`.
+            val url = apiBaseUrl("http://10.0.2.2:8080/")
             buildConfigField("String", "API_BASE_URL", "\"$url\"")
+            // Cobertura de las pruebas unitarias (JaCoCo): `gradlew :app:createDebugUnitTestCoverageReport`.
+            enableUnitTestCoverage = true
         }
         release {
-            // URL de API Gateway (HTTPS). Se define al desplegar: -PSYNCPASS_API_URL=https://xxxx.execute-api...
+            // URL de API Gateway (HTTPS). Se define al desplegar: API_BASE_URL en `.env` o -PSYNCPASS_API_URL=https://...
             // El valor por defecto usa el TLD reservado .invalid para que falle de forma evidente en lugar
             // de apuntar a un dominio que parezca real.
-            val url = (project.findProperty("SYNCPASS_API_URL") as String?) ?: "https://api-gateway.syncpass.invalid/"
+            val url = apiBaseUrl("https://api-gateway.syncpass.invalid/")
             buildConfigField("String", "API_BASE_URL", "\"$url\"")
+            signingConfig = signingConfigs.getByName("upload")
             optimization {
                 enable = false
             }
@@ -112,6 +153,53 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.room.testing)
+    // room-testing (MigrationTestHelper) necesita kotlinx-serialization 1.8.1; sin esto Gradle deja la 1.7.3 que trae lifecycle
+    // y las pruebas de migración fallan con AbstractMethodError (GeneratedSerializer.typeParametersSerializers). Las pruebas
+    // instrumentadas heredan las versiones del classpath de debug, así que se sube ahí (el release no cambia).
+    debugImplementation("org.jetbrains.kotlinx:kotlinx-serialization-core:1.8.1")
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Cobertura (rúbrica: mínimo 30 % verificable con reporte, enfocada en lógica de negocio, ViewModels y repositorios).
+//
+//  1) Reporte COMPLETO de AGP:   gradlew :app:createDebugUnitTestCoverageReport
+//     -> app/build/reports/coverage/test/debug/index.html   (cuenta TODO, incluidas las pantallas de Compose)
+//  2) Reporte de LÓGICA:         gradlew :app:jacocoLogicaReport
+//     -> app/build/reports/jacoco/jacocoLogicaReport/html/index.html
+//     Excluye solo lo que no se prueba con pruebas unitarias en la JVM:
+//       - las pantallas y el tema de Jetpack Compose (se verifican a mano en el emulador),
+//       - el código que se genera solo (Room `_Impl`, BuildConfig, R, singletons de Compose),
+//       - la Activity y la Application, que necesitan un dispositivo.
+//     Todo lo demás (ViewModels, repositorios, sincronización, red, autenticación, QR) SÍ cuenta.
+// ---------------------------------------------------------------------------------------------------------------------
+tasks.register<JacocoReport>("jacocoLogicaReport") {
+    group = "verification"
+    description = "Cobertura de la lógica (ViewModels, repositorios, sync, red, auth), sin Compose ni código generado."
+    dependsOn("testDebugUnitTest")
+
+    executionData.setFrom(layout.buildDirectory.file("outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec"))
+    classDirectories.setFrom(
+        fileTree(layout.buildDirectory.dir("intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes")) {
+            exclude(
+                "**/ui/**/*Screen*",
+                "**/ui/theme/**",
+                "**/ui/componentes/**",
+                "**/ui/Navegacion*",
+                "**/*ComposableSingletons*",
+                "**/*_Impl*",
+                "**/BuildConfig*",
+                "**/R.class",
+                "**/R$*.class",
+                "**/MainActivity*",
+                "**/SyncPassApp*",
+            )
+        },
+    )
+    sourceDirectories.setFrom(files("src/main/java"))
+    reports {
+        xml.required = true
+        html.required = true
+    }
 }
