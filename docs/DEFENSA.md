@@ -26,7 +26,7 @@ Rutas relativas a `SyncPass/app/src/main/java/com/android/syncpass/` (app) y a `
 | **El alta de alguien sin inscripción** | `RegistroRepository.altaYMarcar` | `sync/SyncEngine.kt` (las altas se suben antes que las asistencias) |
 | **La URL de la API / secretos** | `core/config/AppConfig.kt`, `app/build.gradle.kts` | `.env.example` |
 | **La firma del AAB** | `docs/GUIA_FIRMADO_AAB.md` | `app/build.gradle.kts` (`signingConfigs`) |
-| **Qué se pidió y qué se hizo** | `docs/ALCANCE.md` (RF, RNF, matriz) | `docs/MOCKUPS.md` |
+| **Qué se pidió y qué se hizo** | `docs/ALCANCE.md` (RF, RNF, matriz) | `docs/ARQUITECTURA.md` |
 
 ---
 
@@ -102,10 +102,10 @@ Preparar **antes**: ver §4. Datos: solo ficticios (`DEMO-001`…).
 
 | Si falla… | Haz… |
 |---|---|
-| La EC2 está apagada o `/api/health` no responde | Iniciarla en el Learner Lab (revisar el rol `LabInstanceProfile`); mientras tanto mostrar **solo lo offline** (registrar sin red) y las capturas de `docs/MOCKUPS.md` |
+| La EC2 está apagada o `/api/health` no responde | Iniciarla en el Learner Lab (revisar el rol `LabInstanceProfile`); mientras tanto mostrar **solo lo offline** (registrar sin red) |
 | El Gateway da 503 | Es la EC2: igual que arriba |
 | No hay internet en la sala | La demo offline funciona igual; mostrar la sincronización con las pruebas (`SyncEngineTest`) |
-| El emulador o el teléfono fallan | Mostrar `docs/MOCKUPS.md` y el código; ejecutar `gradlew :app:testDebugUnitTest` en vivo |
+| El emulador o el teléfono fallan | Mostrar el código; ejecutar `gradlew :app:testDebugUnitTest` en vivo |
 | Se pierde la sesión de la app | Volver a iniciar sesión (la contraseña la escribes tú); tener la cuenta lista |
 
 ---
@@ -119,7 +119,7 @@ Preparar **antes**: ver §4. Datos: solo ficticios (`DEMO-001`…).
 - [ ] App instalada (`installDebug` o el APK firmado) y **con sesión iniciada**; Wi-Fi funcionando.
 - [ ] Cuentas de prueba: coordinador (y, si las creas, monitor y asistente).
 - [ ] Teléfono cargado, cámara y ubicación con permiso; modo avión a mano.
-- [ ] Abiertos: `docs/ARQUITECTURA.md`, `docs/ALCANCE.md`, `docs/MOCKUPS.md`.
+- [ ] Abiertos: `docs/ARQUITECTURA.md`, `docs/ALCANCE.md`.
 - [ ] Copia del keystore guardada fuera del PC.
 
 ---

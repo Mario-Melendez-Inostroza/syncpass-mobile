@@ -89,24 +89,6 @@ responsables de lo que se entrega y de poder explicarlo.
 las detectan; se compara el contrato entre la app y el backend; se prueba el flujo real contra el API Gateway desplegado; y antes
 de publicar un repositorio se revisa que no haya secretos ni datos reales.
 
-## Mockup: las pantallas de la app
-
-```
- ┌──────────── Ingreso ────────────┐   ┌──────── Eventos ────────┐   ┌──────── Evento ─────────┐
- │        [logo SyncPass]          │   │ Alfabetización digital  │   │ Taller de correo        │
- │  Correo      [______________]   │   │  ▸ Taller de correo     │   │ 05/11 15:00 · Sede 1    │
- │  Contraseña  [______________]   │   │  ▸ Seguridad en línea   │   │ [ Escanear QR       ]   │
- │  [      Iniciar sesión      ]   │   │                         │   │ [ Elegir de la lista ]  │
- │  Soy asistente · Crear cuenta   │   │ Eventos | Sync | Perfil │   │ [ Ver quórum (coord.) ] │
- └─────────────────────────────────┘   └─────────────────────────┘   └─────────────────────────┘
-
- ┌──── Encuesta ─────┐  ┌──── Gestión (coordinador) ────┐  ┌──── Portal del asistente ────┐
- │ Satisfacción ★★★★☆ │  │ [ Proyectos ]                 │  │ Talleres · cupos disponibles │
- │ Utilidad     ★★★★★ │  │ [ Eventos (talleres) ]        │  │ [ Inscribirme ]              │
- │ [ Enviar ]        │  │ [ Asistentes ]                │  │ Mi credencial: [ QR grande ] │
- └───────────────────┘  └───────────────────────────────┘  └──────────────────────────────┘
-```
-
 ## Mantenedores (CRUD) de la app
 
 El coordinador tiene la pestaña **Gestión** con tres mantenedores completos: **crear, editar, eliminar y listar**,
