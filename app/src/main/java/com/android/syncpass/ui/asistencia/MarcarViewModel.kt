@@ -100,7 +100,7 @@ class MarcarViewModel(
                         _sesionMarcadas.update { it + 1 }
                         sincronizacion.solicitarEnvio()
                         ResultadoVisible(
-                            "Asistencia registrada: $codigo. Se enviará cuando haya conexión.",
+                            "Asistencia registrada: $codigo. Se guardó en el teléfono y se envía sola; si no hay conexión, saldrá cuando vuelva.",
                             esError = false,
                             asistenciaUuid = r.asistencia.uuid,
                         )
@@ -136,7 +136,7 @@ class MarcarViewModel(
                         _sesionMarcadas.update { it + 1 }
                         sincronizacion.solicitarEnvio()
                         ResultadoVisible(
-                            "Persona nueva registrada y marcada. Se enviará cuando haya conexión.",
+                            "Persona nueva registrada y marcada. Se guardó en el teléfono y se envía sola; si no hay conexión, saldrá cuando vuelva.",
                             esError = false,
                             asistenciaUuid = r.asistencia.uuid,
                         )
