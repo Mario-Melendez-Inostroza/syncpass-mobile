@@ -4,6 +4,8 @@ Este documento describe la arquitectura de **SyncPass** con el modelo **C4** en 
 **C3 Componentes** (este último, de la **app Android** y su arquitectura **MVVM**). Los diagramas están en Mermaid, así que se ven
 directamente en GitHub y en el editor.
 
+Los tres diagramas se renderizaron en Chromium con Mermaid 11 sin errores de sintaxis (1-dic-2026) y se guardaron como imagen en `docs/diagramas/`.
+
 Todo lo que aparece aquí existe en el código o en la nube desplegada. Lo que **no** está comprobado se dice al final
 ([Limitaciones](#limitaciones-y-lo-que-no-está-comprobado)).
 
@@ -41,6 +43,8 @@ flowchart TB
     syncpass -- "Guarda y consulta datos<br/>(JDBC, SQL)" --> supabase
     syncpass -. "Reenvía avisos (HTTPS)" .-> ntfy
 ```
+
+*Imagen de respaldo (por si el visor no interpreta Mermaid): [`diagramas/c4_1_contexto.png`](diagramas/c4_1_contexto.png).*
 
 | Elemento | Rol | Qué hace con SyncPass |
 |---|---|---|
@@ -89,6 +93,8 @@ flowchart LR
     api -- "4. login, refresh, registro<br/>(SDK de AWS)" --> cognito
     api -- "5. JDBC / JPA<br/>(Session pooler)" --> db
 ```
+
+*Imagen de respaldo (por si el visor no interpreta Mermaid): [`diagramas/c4_2_contenedores.png`](diagramas/c4_2_contenedores.png).*
 
 ### Flujo de datos, paso a paso
 
@@ -203,6 +209,8 @@ flowchart TB
     cfg -. "URL base" .-> apis
     noti -. "avisa el resultado" .-> work
 ```
+
+*Imagen de respaldo (por si el visor no interpreta Mermaid): [`diagramas/c4_3_componentes.png`](diagramas/c4_3_componentes.png).*
 
 ### Qué hace cada capa
 

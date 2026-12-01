@@ -50,7 +50,15 @@ Si falta `upload-keystore.properties`, el release falla con un mensaje de contra
 
 ## Probar el release en un dispositivo
 
-La guía lo hace con `bundletool` (APK universal desde el AAB). Ese paso es opcional y requiere **descargar `bundletool-all-1.18.3.jar` desde GitHub**
-(`github.com/google/bundletool`); **no se descargó** sin tu autorización. Alternativa sin descargar nada: `./gradlew :app:assembleRelease` produce un APK
-**firmado con la misma clave de subida**, que se instala con `adb install -r`. Si el teléfono tiene la versión debug instalada, hay que desinstalarla antes
-(otra firma: `INSTALL_FAILED_UPDATE_INCOMPATIBLE`); eso borra la sesión de la app.
+Se siguió el Paso 7 de la guía (APK universal con `bundletool`) el 1-dic-2026:
+
+| Paso | Resultado |
+|---|---|
+| Descarga de `bundletool-all-1.18.3.jar` desde `github.com/google/bundletool` (32 520 401 bytes) | El tamaño y el **SHA-256** (`a099cfa1…028e29`) coinciden con los que publica GitHub para ese release. Se descargó en una carpeta aislada, fuera del repositorio |
+| `bundletool build-apks --mode=universal` con la clave de subida | `universal.apk` (≈ 40 MB) |
+| `apksigner verify --print-certs` | Firma **v2 y v3 válidas**; certificado SHA-256 `2985a893…08e8b2`, **idéntico** al de la clave y al del AAB |
+| `adb install` en el emulador (Android API 37) y apertura | Instala, abre en la pantalla de login y no falla (sin `debuggable`) |
+
+Notas: `jarsigner` responde «no manifest» con un APK porque este usa la firma v2/v3, no la de JAR; para APK se usa `apksigner`. Instalar el release en un
+dispositivo que tiene el debug exige desinstalar antes el debug (otra firma: `INSTALL_FAILED_UPDATE_INCOMPATIBLE`), y eso borra la sesión de la app.
+La alternativa sin descargar nada es `./gradlew :app:assembleRelease`, que produce un APK firmado con la misma clave.
