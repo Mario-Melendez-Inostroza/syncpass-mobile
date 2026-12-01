@@ -19,6 +19,13 @@ object ApiErrors {
     /** true si el servidor respondió con ese código HTTP. */
     fun esHttp(error: Throwable, codigo: Int): Boolean = error is HttpException && error.code() == codigo
 
+    /**
+     * El motivo que explica el propio servidor en sus 400 y 409 (p. ej. "sin cupos"), o null si el error no es
+     * una respuesta HTTP con ese formato. Así los ViewModels no necesitan conocer HttpException.
+     */
+    fun mensajeDelServidor(error: Throwable): String? =
+        (error as? HttpException)?.let { cuerpo(it)?.mensaje }
+
     /** Cuerpo de error del backend ({error, mensaje, status, detalles}), o null si no es ese formato. */
     fun cuerpo(error: HttpException): ErrorDto? = runCatching {
         error.response()?.errorBody()?.string()?.let { gson.fromJson(it, ErrorDto::class.java) }

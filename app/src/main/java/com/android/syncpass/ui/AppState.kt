@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.android.syncpass.AppContainer
+import com.android.syncpass.data.repository.SincronizacionRepository
 import com.android.syncpass.sync.ResultadoSync
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -76,7 +77,7 @@ fun mensajeDe(resultado: ResultadoSync): String = when (resultado) {
  * "Sincronizar ahora"; el envío automático lo hace WorkManager (SyncWorker).
  */
 class AccionSincronizar(
-    private val motor: com.android.syncpass.sync.SyncEngine,
+    private val sincronizacion: SincronizacionRepository,
     private val alcance: kotlinx.coroutines.CoroutineScope,
     private val alMensaje: (String) -> Unit,
 ) {
@@ -87,7 +88,7 @@ class AccionSincronizar(
         sincronizando.value = true
         alcance.launch {
             try {
-                alMensaje(mensajeDe(motor.sincronizar()))
+                alMensaje(mensajeDe(sincronizacion.sincronizar()))
             } finally {
                 sincronizando.value = false
             }

@@ -1,9 +1,10 @@
-package com.android.syncpass.data
+package com.android.syncpass.data.repository
 
 import android.database.sqlite.SQLiteConstraintException
 import com.android.syncpass.core.Coordenadas
 import com.android.syncpass.core.GeneradorUuid
 import com.android.syncpass.core.Reloj
+import com.android.syncpass.data.Transaccion
 import com.android.syncpass.data.local.AsistenciaDao
 import com.android.syncpass.data.local.AsistenciaEntity
 import com.android.syncpass.data.local.AsistenteEntity

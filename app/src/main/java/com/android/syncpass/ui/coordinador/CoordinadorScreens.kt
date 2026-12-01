@@ -27,71 +27,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
-import com.android.syncpass.core.network.ApiErrors
-import com.android.syncpass.core.network.ResumenEventoDto
-import com.android.syncpass.core.network.SyncPassApi
 import com.android.syncpass.core.qr.CodigoQr
 import com.android.syncpass.core.qr.QrBitmap
-import com.android.syncpass.data.local.AsistenteEntity
-import com.android.syncpass.data.local.CatalogoDao
 import com.android.syncpass.ui.Formato
 import com.android.syncpass.ui.componentes.EstadoVacio
 import com.android.syncpass.ui.componentes.PantallaBase
 import com.android.syncpass.ui.viewModelDe
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 // ------------------------------------------------------------------ quórum del evento
-
-data class ResumenUi(
-    val cargando: Boolean = true,
-    val resumen: ResumenEventoDto? = null,
-    val error: String? = null,
-)
-
-/**
- * Quórum y satisfacción en vivo (caso §2.4 y §4.1). Es lo único que necesita conexión: viene del servidor y
- * solo lo ve el grupo COORDINADOR (el servidor responde 403 a cualquier otro, aunque la app mostrara el botón).
- */
-class ResumenViewModel(private val eventoId: Long, private val api: SyncPassApi) : ViewModel() {
-
-    private val _ui = MutableStateFlow(ResumenUi())
-    val ui: StateFlow<ResumenUi> = _ui.asStateFlow()
-
-    init {
-        cargar()
-    }
-
-    fun cargar() {
-        _ui.update { it.copy(cargando = true, error = null) }
-        viewModelScope.launch {
-            try {
-                val respuesta = api.resumenEvento(eventoId)
-                val datos = respuesta.data
-                _ui.update {
-                    if (respuesta.success && datos != null) ResumenUi(false, datos, null)
-                    else ResumenUi(false, null, "El servidor no devolvió el resumen.")
-                }
-            } catch (e: Exception) {
-                val mensaje = if (ApiErrors.esHttp(e, 403)) {
-                    "Tu usuario no pertenece al grupo COORDINADOR en el servidor, así que no puede ver el quórum."
-                } else {
-                    ApiErrors.describir(e)
-                }
-                _ui.update { ResumenUi(false, null, mensaje) }
-            }
-        }
-    }
-}
 
 @Composable
 private fun Dato(etiqueta: String, valor: String) {
@@ -103,7 +47,7 @@ private fun Dato(etiqueta: String, valor: String) {
 
 @Composable
 fun ResumenScreen(eventoId: Long, onAtras: () -> Unit) {
-    val vm = viewModelDe { c -> ResumenViewModel(eventoId, c.red.syncPassApi) }
+    val vm = viewModelDe { c -> ResumenViewModel(eventoId, c.resumenRepository) }
     val ui by vm.ui.collectAsStateWithLifecycle()
 
     PantallaBase(
@@ -153,20 +97,13 @@ fun ResumenScreen(eventoId: Long, onAtras: () -> Unit) {
 
 // ------------------------------------------------------------------ credenciales QR
 
-class CredencialesViewModel(catalogoDao: CatalogoDao) : ViewModel() {
-    // Sin los provisionales (id negativo): todavía no existen en el servidor y CodigoQr no admite ids no positivos.
-    val asistentes: StateFlow<List<AsistenteEntity>> = catalogoDao.observarAsistentes()
-        .map { lista -> lista.filter { it.id > 0 } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-}
-
 /**
  * Credenciales de los asistentes. Los beneficiarios no tienen cuenta en la app: el monitor escanea este QR.
  * El código solo contiene el identificador sintético, ningún dato personal (caso §5.1).
  */
 @Composable
 fun CredencialesScreen(onAtras: () -> Unit) {
-    val vm = viewModelDe { c -> CredencialesViewModel(c.baseDeDatos.catalogoDao()) }
+    val vm = viewModelDe { c -> CredencialesViewModel(c.catalogoRepository) }
     val asistentes by vm.asistentes.collectAsStateWithLifecycle()
 
     PantallaBase(titulo = "Credenciales QR", onAtras = onAtras) { relleno ->

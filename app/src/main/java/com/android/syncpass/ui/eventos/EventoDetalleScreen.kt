@@ -36,39 +36,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import com.android.syncpass.core.auth.UserInfo
-import com.android.syncpass.data.local.AsistenciaConAsistente
-import com.android.syncpass.data.local.AsistenciaDao
-import com.android.syncpass.data.local.CatalogoDao
 import com.android.syncpass.data.local.EstadoSync
-import com.android.syncpass.data.local.EventoEntity
 import com.android.syncpass.ui.Formato
 import com.android.syncpass.ui.componentes.BotonPrimario
 import com.android.syncpass.ui.componentes.EstadoVacio
 import com.android.syncpass.ui.componentes.InsigniaSync
 import com.android.syncpass.ui.componentes.PantallaBase
 import com.android.syncpass.ui.viewModelDe
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
-
-data class DetalleUi(
-    val cargado: Boolean = false,
-    val evento: EventoEntity? = null,
-    val asistencias: List<AsistenciaConAsistente> = emptyList(),
-)
-
-class DetalleEventoViewModel(eventoId: Long, catalogoDao: CatalogoDao, asistenciaDao: AsistenciaDao) : ViewModel() {
-    val ui: StateFlow<DetalleUi> = combine(
-        catalogoDao.observarEvento(eventoId),
-        asistenciaDao.observarPorEvento(eventoId),
-    ) { evento, asistencias -> DetalleUi(cargado = true, evento = evento, asistencias = asistencias) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DetalleUi())
-}
 
 /** Texto de la validación geográfica que calcula el servidor al sincronizar (caso §3.3). */
 internal fun etiquetaValidacion(estado: String?, distancia: Int?): String? = when (estado) {
@@ -88,7 +64,7 @@ fun EventoDetalleScreen(
     onEncuesta: (String) -> Unit,
     onResumen: () -> Unit,
 ) {
-    val vm = viewModelDe { c -> DetalleEventoViewModel(eventoId, c.baseDeDatos.catalogoDao(), c.baseDeDatos.asistenciaDao()) }
+    val vm = viewModelDe { c -> DetalleEventoViewModel(eventoId, c.catalogoRepository) }
     val ui by vm.ui.collectAsStateWithLifecycle()
     val contexto = LocalContext.current
 

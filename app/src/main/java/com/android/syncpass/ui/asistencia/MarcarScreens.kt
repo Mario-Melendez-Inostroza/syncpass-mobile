@@ -28,6 +28,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -45,7 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.syncpass.core.Reloj
-import com.android.syncpass.data.RegistroRepository
+import com.android.syncpass.data.repository.RegistroRepository
 import com.android.syncpass.data.local.EstadoSync
 import com.android.syncpass.ui.componentes.AltoBoton
 import com.android.syncpass.ui.componentes.BotonPrimario
@@ -60,10 +61,9 @@ private fun marcarViewModel(eventoId: Long, sub: String): MarcarViewModel = view
         eventoId = eventoId,
         sub = sub,
         registro = c.registroRepository,
-        catalogoDao = c.baseDeDatos.catalogoDao(),
-        asistenciaDao = c.baseDeDatos.asistenciaDao(),
-        ubicacion = c.ubicacion,
-        scheduler = c.syncScheduler,
+        catalogo = c.catalogoRepository,
+        ubicacion = c.ubicacionRepository,
+        sincronizacion = c.sincronizacionRepository,
         reloj = Reloj.Sistema,
     )
 }
@@ -176,6 +176,7 @@ fun ListaAsistentesScreen(
     val vm = marcarViewModel(eventoId, sub)
     val asistentes by vm.asistentes.collectAsStateWithLifecycle()
     val ultimo by vm.ultimo.collectAsStateWithLifecycle()
+    val ocupado by vm.ocupado.collectAsStateWithLifecycle()
     var filtro by rememberSaveable { mutableStateOf("") }
     var porConfirmar by remember { mutableStateOf<AsistenteItem?>(null) }
     var mostrarAlta by remember { mutableStateOf(false) }
@@ -197,11 +198,19 @@ fun ListaAsistentesScreen(
             // Caso §3.1: quien llega sin inscripción previa se da de alta aquí mismo, sin papel y sin conexión.
             OutlinedButton(
                 onClick = { mostrarAlta = true },
+                enabled = !ocupado,
                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp).heightIn(min = AltoBoton),
             ) {
                 Icon(Icons.Default.PersonAdd, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text("Agregar persona sin inscripción")
+            }
+            // Mientras se guarda (puede esperar unos segundos al GPS) se avisa de inmediato y no se admiten más toques.
+            if (ocupado) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Text("Registrando asistencia…", style = MaterialTheme.typography.bodyMedium)
+                    LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
+                }
             }
             ultimo?.let { TarjetaResultado(it, onEncuesta, Modifier.padding(horizontal = 16.dp)) }
 
@@ -217,7 +226,7 @@ fun ListaAsistentesScreen(
                 ) {
                     items(visibles, key = { it.asistente.id }) { item ->
                         Card(
-                            Modifier.fillMaxWidth().clickable(enabled = !item.marcado) { porConfirmar = item },
+                            Modifier.fillMaxWidth().clickable(enabled = !item.marcado && !ocupado) { porConfirmar = item },
                             colors = CardDefaults.cardColors(
                                 containerColor = if (item.marcado) MaterialTheme.colorScheme.surfaceVariant
                                 else MaterialTheme.colorScheme.surface,

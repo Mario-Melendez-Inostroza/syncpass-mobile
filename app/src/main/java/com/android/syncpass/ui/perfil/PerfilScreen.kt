@@ -29,35 +29,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import com.android.syncpass.BuildConfig
-import com.android.syncpass.core.auth.AuthRepository
+import com.android.syncpass.core.config.AppConfig
 import com.android.syncpass.core.auth.UserInfo
-import com.android.syncpass.sync.ResumenPendientes
-import com.android.syncpass.sync.SyncEstado
 import com.android.syncpass.ui.componentes.PantallaBase
 import com.android.syncpass.ui.viewModelDe
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
-
-class PerfilViewModel(sub: String, syncEstado: SyncEstado, private val auth: AuthRepository) : ViewModel() {
-
-    val resumen: StateFlow<ResumenPendientes> = syncEstado.observar(sub)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ResumenPendientes(0, 0, 0, null))
-
-    /** Cierra la sesión. Los registros pendientes NO se borran: esperan a que este usuario vuelva a entrar. */
-    fun cerrarSesion() {
-        viewModelScope.launch { auth.cerrarSesion() }
-    }
-}
 
 @Composable
 fun PerfilScreen(usuario: UserInfo, barraInferior: @Composable () -> Unit) {
-    val vm = viewModelDe { c -> PerfilViewModel(usuario.sub.orEmpty(), c.syncEstado, c.authRepository) }
+    val vm = viewModelDe { c -> PerfilViewModel(usuario.sub.orEmpty(), c.sincronizacionRepository, c.authRepository) }
     val resumen by vm.resumen.collectAsStateWithLifecycle()
     var confirmando by remember { mutableStateOf(false) }
 
@@ -125,7 +106,7 @@ fun PerfilScreen(usuario: UserInfo, barraInferior: @Composable () -> Unit) {
             }
 
             Text(
-                "SyncPass ${BuildConfig.VERSION_NAME}" + if (BuildConfig.DEBUG) " · ${BuildConfig.API_BASE_URL}" else "",
+                "SyncPass ${BuildConfig.VERSION_NAME}" + if (BuildConfig.DEBUG) " · ${AppConfig.apiBaseUrl}" else "",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
