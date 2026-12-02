@@ -12,36 +12,36 @@ import kotlinx.coroutines.flow.Flow
  * la fila y la inserta de nuevo, y con relaciones en cascada se llevaría por delante registros ya hechos.
  */
 @Dao
-interface CatalogoDao {
-    @Upsert suspend fun upsertProyectos(proyectos: List<ProyectoEntity>)
+interface CatalogDao {
+    @Upsert suspend fun upsertProyectos(proyectos: List<ProjectEntity>)
 
-    @Upsert suspend fun upsertEventos(eventos: List<EventoEntity>)
+    @Upsert suspend fun upsertEventos(eventos: List<EventEntity>)
 
-    @Upsert suspend fun upsertAsistentes(asistentes: List<AsistenteEntity>)
+    @Upsert suspend fun upsertAsistentes(asistentes: List<AttendeeEntity>)
 
     @Query(
         "SELECT e.*, p.titulo AS proyectoTitulo FROM eventos e " +
             "LEFT JOIN proyectos p ON p.id = e.proyectoId ORDER BY e.fechaHoraProgramada",
     )
-    fun observarEventos(): Flow<List<EventoConProyecto>>
+    fun observarEventos(): Flow<List<EventWithProject>>
 
     @Query("SELECT * FROM eventos WHERE id = :id")
-    fun observarEvento(id: Long): Flow<EventoEntity?>
+    fun observarEvento(id: Long): Flow<EventEntity?>
 
     @Query("SELECT * FROM eventos WHERE id = :id")
-    suspend fun evento(id: Long): EventoEntity?
+    suspend fun evento(id: Long): EventEntity?
 
     @Query("SELECT * FROM asistentes ORDER BY codigo")
-    fun observarAsistentes(): Flow<List<AsistenteEntity>>
+    fun observarAsistentes(): Flow<List<AttendeeEntity>>
 
     @Query("SELECT * FROM asistentes WHERE id = :id")
-    suspend fun asistente(id: Long): AsistenteEntity?
+    suspend fun asistente(id: Long): AttendeeEntity?
 
     // --- altas en terreno (asistentes con id provisional negativo) ---
 
     /** Falla (SQLiteConstraintException) si el código o el uuid ya existen. */
     @Insert(onConflict = OnConflictStrategy.ABORT)
-    suspend fun insertarAsistente(asistente: AsistenteEntity)
+    suspend fun insertarAsistente(asistente: AttendeeEntity)
 
     /** El próximo id provisional: -1 si no hay ninguno, y uno menos que el menor existente en otro caso. */
     @Query("SELECT COALESCE(MIN(id), 0) - 1 FROM asistentes WHERE id < 0")
@@ -49,7 +49,7 @@ interface CatalogoDao {
 
     /** Las altas que esperan subir, en el orden en que se hicieron (el primer provisional es -1). */
     @Query("SELECT * FROM asistentes WHERE id < 0 AND estadoSync = 'PENDIENTE' ORDER BY id DESC")
-    suspend fun asistentesPendientes(): List<AsistenteEntity>
+    suspend fun asistentesPendientes(): List<AttendeeEntity>
 
     @Query("UPDATE asistentes SET estadoSync = 'FALLIDO', motivoFallo = :motivo WHERE id = :id")
     suspend fun marcarAsistenteFallido(id: Long, motivo: String)
@@ -59,17 +59,17 @@ interface CatalogoDao {
 }
 
 @Dao
-interface AsistenciaDao {
+interface AttendanceDao {
 
     /** Falla (SQLiteConstraintException) si ese asistente ya está marcado en ese evento. */
     @Insert(onConflict = OnConflictStrategy.ABORT)
-    suspend fun insertar(asistencia: AsistenciaEntity)
+    suspend fun insertar(asistencia: AttendanceEntity)
 
     @Query("SELECT * FROM asistencias WHERE eventoId = :eventoId AND asistenteId = :asistenteId LIMIT 1")
-    suspend fun buscar(eventoId: Long, asistenteId: Long): AsistenciaEntity?
+    suspend fun buscar(eventoId: Long, asistenteId: Long): AttendanceEntity?
 
     @Query("SELECT * FROM asistencias WHERE uuid = :uuid")
-    suspend fun porUuid(uuid: String): AsistenciaEntity?
+    suspend fun porUuid(uuid: String): AttendanceEntity?
 
     @Query(
         "SELECT a.*, s.codigo AS asistenteCodigo, " +
@@ -77,7 +77,7 @@ interface AsistenciaDao {
             "JOIN asistentes s ON s.id = a.asistenteId " +
             "WHERE a.eventoId = :eventoId ORDER BY a.marcadoEnMillis DESC",
     )
-    fun observarPorEvento(eventoId: Long): Flow<List<AsistenciaConAsistente>>
+    fun observarPorEvento(eventoId: Long): Flow<List<AttendanceWithAttendee>>
 
     /**
      * Solo los del usuario indicado, en el orden en que se marcaron. Se excluyen las de un asistente todavía
@@ -88,7 +88,7 @@ interface AsistenciaDao {
         "SELECT * FROM asistencias WHERE estadoSync = 'PENDIENTE' AND usuarioSub = :sub AND asistenteId > 0 " +
             "ORDER BY marcadoEnMillis",
     )
-    suspend fun pendientes(sub: String): List<AsistenciaEntity>
+    suspend fun pendientes(sub: String): List<AttendanceEntity>
 
     /** Cambia el id provisional de un asistente por el real en todas sus asistencias. */
     @Query("UPDATE asistencias SET asistenteId = :real WHERE asistenteId = :provisional")
@@ -117,24 +117,24 @@ interface AsistenciaDao {
     suspend fun reintentarPorReferencias(): Int
 
     @Query("SELECT COUNT(*) FROM asistencias WHERE estadoSync = :estado AND usuarioSub = :sub")
-    fun contar(estado: EstadoSync, sub: String): Flow<Int>
+    fun contar(estado: SyncStatus, sub: String): Flow<Int>
 
     @Query("SELECT * FROM asistencias WHERE estadoSync = 'FALLIDO' AND usuarioSub = :sub ORDER BY marcadoEnMillis")
-    fun observarFallidas(sub: String): Flow<List<AsistenciaEntity>>
+    fun observarFallidas(sub: String): Flow<List<AttendanceEntity>>
 }
 
 @Dao
-interface EncuestaDao {
+interface SurveyDao {
 
     /** Falla si esa asistencia ya tiene encuesta. */
     @Insert(onConflict = OnConflictStrategy.ABORT)
-    suspend fun insertar(encuesta: EncuestaEntity)
+    suspend fun insertar(encuesta: SurveyEntity)
 
     @Query("SELECT * FROM encuestas WHERE asistenciaUuid = :asistenciaUuid LIMIT 1")
-    suspend fun porAsistencia(asistenciaUuid: String): EncuestaEntity?
+    suspend fun porAsistencia(asistenciaUuid: String): SurveyEntity?
 
     @Query("SELECT * FROM encuestas WHERE estadoSync = 'PENDIENTE' AND usuarioSub = :sub ORDER BY enviadaEnMillis")
-    suspend fun pendientes(sub: String): List<EncuestaEntity>
+    suspend fun pendientes(sub: String): List<SurveyEntity>
 
     @Query(
         "UPDATE encuestas SET estadoSync = 'SINCRONIZADO', motivoFallo = NULL, servidorId = :servidorId WHERE uuid = :uuid",
@@ -148,8 +148,8 @@ interface EncuestaDao {
     suspend fun reintentar(uuid: String)
 
     @Query("SELECT COUNT(*) FROM encuestas WHERE estadoSync = :estado AND usuarioSub = :sub")
-    fun contar(estado: EstadoSync, sub: String): Flow<Int>
+    fun contar(estado: SyncStatus, sub: String): Flow<Int>
 
     @Query("SELECT * FROM encuestas WHERE estadoSync = 'FALLIDO' AND usuarioSub = :sub ORDER BY enviadaEnMillis")
-    fun observarFallidas(sub: String): Flow<List<EncuestaEntity>>
+    fun observarFallidas(sub: String): Flow<List<SurveyEntity>>
 }

@@ -12,7 +12,7 @@ import androidx.room.PrimaryKey
  *  - SINCRONIZADO: el servidor ya lo tiene (lo aceptó, o ya existía).
  *  - FALLIDO: el servidor lo rechazó y reintentarlo igual no sirve; se muestra con su motivo.
  */
-enum class EstadoSync { PENDIENTE, SINCRONIZADO, FALLIDO }
+enum class SyncStatus { PENDIENTE, SINCRONIZADO, FALLIDO }
 
 // ------------------------------------------------------------------ catálogo (viene del servidor)
 //
@@ -21,7 +21,7 @@ enum class EstadoSync { PENDIENTE, SINCRONIZADO, FALLIDO }
 // hechos en terreno que aún no se enviaron.
 
 @Entity(tableName = "proyectos")
-data class ProyectoEntity(
+data class ProjectEntity(
     @PrimaryKey val id: Long,
     val titulo: String,
     val descripcion: String?,
@@ -33,7 +33,7 @@ data class ProyectoEntity(
 )
 
 @Entity(tableName = "eventos", indices = [Index("proyectoId")])
-data class EventoEntity(
+data class EventEntity(
     @PrimaryKey val id: Long,
     val proyectoId: Long,
     val nombre: String,
@@ -58,7 +58,7 @@ data class EventoEntity(
     tableName = "asistentes",
     indices = [Index(value = ["codigo"], unique = true), Index(value = ["uuid"], unique = true)],
 )
-data class AsistenteEntity(
+data class AttendeeEntity(
     @PrimaryKey val id: Long,
     val codigo: String,
     val tipo: String,
@@ -66,7 +66,7 @@ data class AsistenteEntity(
     /** Clave de idempotencia del alta en terreno. Nulo en los que vienen del catálogo. */
     val uuid: String? = null,
     /** SINCRONIZADO para los del servidor; PENDIENTE mientras un alta en terreno espera subir. */
-    val estadoSync: EstadoSync = EstadoSync.SINCRONIZADO,
+    val estadoSync: SyncStatus = SyncStatus.SINCRONIZADO,
     val motivoFallo: String? = null,
 ) {
     /** true mientras el asistente solo existe en este teléfono. */
@@ -90,7 +90,7 @@ data class AsistenteEntity(
         Index("usuarioSub"),
     ],
 )
-data class AsistenciaEntity(
+data class AttendanceEntity(
     @PrimaryKey val uuid: String,
     val eventoId: Long,
     val asistenteId: Long,
@@ -101,7 +101,7 @@ data class AsistenciaEntity(
     val longitud: Double?,
     /** `sub` de Cognito del usuario que registró. Solo se sincroniza con la sesión de ese mismo usuario. */
     val usuarioSub: String,
-    val estadoSync: EstadoSync = EstadoSync.PENDIENTE,
+    val estadoSync: SyncStatus = SyncStatus.PENDIENTE,
     val motivoFallo: String? = null,
     /** Id de la fila en el servidor, cuando ya se sincronizó. */
     val servidorId: Long? = null,
@@ -119,7 +119,7 @@ data class AsistenciaEntity(
         Index("usuarioSub"),
     ],
 )
-data class EncuestaEntity(
+data class SurveyEntity(
     @PrimaryKey val uuid: String,
     val asistenciaUuid: String,
     val satisfaccion: Int,
@@ -127,20 +127,20 @@ data class EncuestaEntity(
     val comentarios: String?,
     val enviadaEnMillis: Long,
     val usuarioSub: String,
-    val estadoSync: EstadoSync = EstadoSync.PENDIENTE,
+    val estadoSync: SyncStatus = SyncStatus.PENDIENTE,
     val motivoFallo: String? = null,
     val servidorId: Long? = null,
 )
 
 // ------------------------------------------------------------------ consultas con uniones
 
-data class EventoConProyecto(
-    @Embedded val evento: EventoEntity,
+data class EventWithProject(
+    @Embedded val evento: EventEntity,
     val proyectoTitulo: String?,
 )
 
-data class AsistenciaConAsistente(
-    @Embedded val asistencia: AsistenciaEntity,
+data class AttendanceWithAttendee(
+    @Embedded val asistencia: AttendanceEntity,
     val asistenteCodigo: String,
     /** true si esa asistencia ya tiene encuesta (para ofrecer "Responder encuesta" solo cuando falta). */
     val tieneEncuesta: Boolean,

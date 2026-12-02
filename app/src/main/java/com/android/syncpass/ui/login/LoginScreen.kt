@@ -35,8 +35,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.android.syncpass.ui.componentes.BotonPrimario
-import com.android.syncpass.ui.componentes.EncabezadoMarca
+import com.android.syncpass.ui.components.PrimaryButton
+import com.android.syncpass.ui.components.BrandHeader
 import com.android.syncpass.ui.viewModelDe
 
 @Composable
@@ -48,7 +48,7 @@ fun LoginScreen(onCrearCuenta: () -> Unit = {}) {
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.imePadding().verticalScroll(rememberScrollState())) {
-        EncabezadoMarca("Registro de asistencia en terreno, con o sin conexión")
+        BrandHeader("Registro de asistencia en terreno, con o sin conexión")
         Column(
             Modifier.navigationBarsPadding().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -101,7 +101,7 @@ fun LoginScreen(onCrearCuenta: () -> Unit = {}) {
             }
 
             Spacer(Modifier.height(24.dp))
-            BotonPrimario(
+            PrimaryButton(
                 texto = "Iniciar sesión",
                 onClick = {
                     foco.clearFocus()

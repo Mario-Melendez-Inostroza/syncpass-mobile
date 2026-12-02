@@ -3,8 +3,8 @@ package com.android.syncpass.core.auth
 import com.android.syncpass.core.network.ApiErrors
 import com.android.syncpass.core.network.AuthApi
 import com.android.syncpass.core.network.LoginRequest
-import com.android.syncpass.core.network.RegistroAsistenteRequest
-import com.android.syncpass.core.network.SesionApi
+import com.android.syncpass.core.network.AttendeeSignUpRequest
+import com.android.syncpass.core.network.SessionApi
 import kotlinx.coroutines.flow.Flow
 
 /** Error que se muestra tal cual en pantalla. */
@@ -12,7 +12,7 @@ class AuthException(mensaje: String, causa: Throwable? = null) : Exception(mensa
 
 class AuthRepository(
     private val authApi: AuthApi,
-    private val sesionApi: SesionApi,
+    private val sesionApi: SessionApi,
     private val storage: TokenStorage,
 ) {
 
@@ -61,7 +61,7 @@ class AuthRepository(
     suspend fun registrarAsistente(email: String, password: String, tipo: String): Result<UserInfo> {
         val correo = email.trim()
         try {
-            val respuesta = authApi.registrarAsistente(RegistroAsistenteRequest(correo, password, tipo))
+            val respuesta = authApi.registrarAsistente(AttendeeSignUpRequest(correo, password, tipo))
             if (!respuesta.success) return Result.failure(AuthException(respuesta.message ?: "No se pudo crear la cuenta."))
         } catch (e: Exception) {
             val mensaje = (e as? retrofit2.HttpException)?.let { ApiErrors.cuerpo(it)?.mensaje } ?: ApiErrors.describir(e)

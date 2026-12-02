@@ -63,7 +63,7 @@ class SyncWorker(contexto: Context, parametros: WorkerParameters) : CoroutineWor
     override suspend fun doWork(): Result {
         val contenedor = (applicationContext as SyncPassApp).contenedor
         return when (val resultado = contenedor.syncEngine.sincronizar()) {
-            is ResultadoSync.Completa -> {
+            is SyncOutcome.Completed -> {
                 val enviados = resultado.resumen.totalSincronizados
                 if (enviados > 0) {
                     contenedor.notificador.avisar(
@@ -74,9 +74,9 @@ class SyncWorker(contexto: Context, parametros: WorkerParameters) : CoroutineWor
                 Result.success()
             }
             // Sin sesión no hay nada que hacer; el próximo inicio de sesión vuelve a pedir la sincronización.
-            ResultadoSync.SinSesion -> Result.success()
-            is ResultadoSync.ErrorRed -> Result.retry()
-            is ResultadoSync.ErrorServidor -> if (runAttemptCount < MAX_REINTENTOS) Result.retry() else Result.failure()
+            SyncOutcome.NoSession -> Result.success()
+            is SyncOutcome.NetworkFailure -> Result.retry()
+            is SyncOutcome.ServerFailure -> if (runAttemptCount < MAX_REINTENTOS) Result.retry() else Result.failure()
         }
     }
 

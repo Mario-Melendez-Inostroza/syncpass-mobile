@@ -1,16 +1,16 @@
 package com.android.syncpass.data
 
-import com.android.syncpass.core.network.AsistenciaSyncDto
-import com.android.syncpass.core.network.AsistenteDto
-import com.android.syncpass.core.network.AsistenteSyncDto
-import com.android.syncpass.core.network.EncuestaSyncDto
-import com.android.syncpass.core.network.EventoDto
-import com.android.syncpass.core.network.ProyectoDto
-import com.android.syncpass.data.local.AsistenciaEntity
-import com.android.syncpass.data.local.AsistenteEntity
-import com.android.syncpass.data.local.EncuestaEntity
-import com.android.syncpass.data.local.EventoEntity
-import com.android.syncpass.data.local.ProyectoEntity
+import com.android.syncpass.core.network.AttendanceSyncDto
+import com.android.syncpass.core.network.AttendeeDto
+import com.android.syncpass.core.network.AttendeeSyncDto
+import com.android.syncpass.core.network.SurveySyncDto
+import com.android.syncpass.core.network.EventDto
+import com.android.syncpass.core.network.ProjectDto
+import com.android.syncpass.data.local.AttendanceEntity
+import com.android.syncpass.data.local.AttendeeEntity
+import com.android.syncpass.data.local.SurveyEntity
+import com.android.syncpass.data.local.EventEntity
+import com.android.syncpass.data.local.ProjectEntity
 import java.time.Instant
 
 /** Radio por defecto, igual que el del servidor, si un evento llegara sin él. */
@@ -19,8 +19,8 @@ private const val RADIO_POR_DEFECTO_METROS = 200
 // ------------------------------------------------------------------ servidor -> teléfono
 // Devuelven null si falta un campo obligatorio: esa fila se descarta, no se rompe la descarga completa.
 
-fun ProyectoDto.aEntidad(): ProyectoEntity? {
-    return ProyectoEntity(
+fun ProjectDto.aEntidad(): ProjectEntity? {
+    return ProjectEntity(
         id = id ?: return null,
         titulo = titulo ?: return null,
         descripcion = descripcion,
@@ -32,8 +32,8 @@ fun ProyectoDto.aEntidad(): ProyectoEntity? {
     )
 }
 
-fun EventoDto.aEntidad(): EventoEntity? {
-    return EventoEntity(
+fun EventDto.aEntidad(): EventEntity? {
+    return EventEntity(
         id = id ?: return null,
         proyectoId = proyectoId ?: return null,
         nombre = nombre ?: return null,
@@ -46,8 +46,8 @@ fun EventoDto.aEntidad(): EventoEntity? {
     )
 }
 
-fun AsistenteDto.aEntidad(): AsistenteEntity? {
-    return AsistenteEntity(
+fun AttendeeDto.aEntidad(): AttendeeEntity? {
+    return AttendeeEntity(
         id = id ?: return null,
         codigo = codigo ?: return null,
         tipo = tipo ?: return null,
@@ -61,10 +61,10 @@ fun AsistenteDto.aEntidad(): AsistenteEntity? {
 fun Long.aIso(): String = Instant.ofEpochMilli(this).toString()
 
 /** Solo uuid y tipo: el servidor asigna el código y la inscripción. Quien llama garantiza que [uuid] no es nulo. */
-fun AsistenteEntity.aDto(): AsistenteSyncDto = AsistenteSyncDto(uuid = requireNotNull(uuid), tipo = tipo)
+fun AttendeeEntity.aDto(): AttendeeSyncDto = AttendeeSyncDto(uuid = requireNotNull(uuid), tipo = tipo)
 
 /** No incluye el usuario que registra: el servidor lo toma del token. */
-fun AsistenciaEntity.aDto(): AsistenciaSyncDto = AsistenciaSyncDto(
+fun AttendanceEntity.aDto(): AttendanceSyncDto = AttendanceSyncDto(
     uuid = uuid,
     eventoId = eventoId,
     asistenteId = asistenteId,
@@ -73,7 +73,7 @@ fun AsistenciaEntity.aDto(): AsistenciaSyncDto = AsistenciaSyncDto(
     longitud = longitud,
 )
 
-fun EncuestaEntity.aDto(): EncuestaSyncDto = EncuestaSyncDto(
+fun SurveyEntity.aDto(): SurveySyncDto = SurveySyncDto(
     uuid = uuid,
     asistenciaUuid = asistenciaUuid,
     satisfaccion = satisfaccion,

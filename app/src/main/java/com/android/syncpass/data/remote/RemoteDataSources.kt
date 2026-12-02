@@ -1,7 +1,7 @@
 package com.android.syncpass.data.remote
 
-import com.android.syncpass.core.network.GestionApi
-import com.android.syncpass.core.network.MiCuentaApi
+import com.android.syncpass.core.network.ManagementApi
+import com.android.syncpass.core.network.MyAccountApi
 import com.android.syncpass.core.network.SyncPassApi
 
 /**
@@ -10,6 +10,6 @@ import com.android.syncpass.core.network.SyncPassApi
  */
 class SyncRemoteDataSource(api: SyncPassApi) : SyncPassApi by api
 
-class GestionRemoteDataSource(api: GestionApi) : GestionApi by api
+class ManagementRemoteDataSource(api: ManagementApi) : ManagementApi by api
 
-class MiCuentaRemoteDataSource(api: MiCuentaApi) : MiCuentaApi by api
+class MyAccountRemoteDataSource(api: MyAccountApi) : MyAccountApi by api

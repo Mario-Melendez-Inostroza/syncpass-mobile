@@ -17,7 +17,7 @@ data class ApiResponse<T>(
 )
 
 /** Cuerpo de los errores del backend: {error, mensaje, status, detalles}. */
-data class ErrorDto(
+data class ApiErrorDto(
     val error: String? = null,
     val mensaje: String? = null,
     val status: Int? = null,
@@ -29,10 +29,10 @@ data class ErrorDto(
 data class LoginRequest(val email: String, val password: String)
 
 /** Registro de un asistente: el servidor fija el rol; [tipo] es VECINO, ESTUDIANTE o DOCENTE. */
-data class RegistroAsistenteRequest(val email: String, val password: String, val tipo: String)
+data class AttendeeSignUpRequest(val email: String, val password: String, val tipo: String)
 
 /** Mi perfil de asistente: código sintético, tipo y el id que lleva el QR (ASISTENTE_{id}). */
-data class MiPerfilDto(
+data class MyProfileDto(
     val id: Long? = null,
     val codigo: String? = null,
     val tipo: String? = null,
@@ -40,7 +40,7 @@ data class MiPerfilDto(
 )
 
 /** Un taller visto por el asistente: cupos que quedan y si ya está inscrito. */
-data class TallerDto(
+data class WorkshopDto(
     val id: Long? = null,
     val nombre: String? = null,
     val proyecto: String? = null,
@@ -64,14 +64,14 @@ data class TokensDto(
 
 // ------------------------------------------------------------------ catálogo
 
-data class CatalogoDto(
+data class CatalogDto(
     val servidorEn: String? = null,
-    val proyectos: List<ProyectoDto>? = null,
-    val eventos: List<EventoDto>? = null,
-    val asistentes: List<AsistenteDto>? = null,
+    val proyectos: List<ProjectDto>? = null,
+    val eventos: List<EventDto>? = null,
+    val asistentes: List<AttendeeDto>? = null,
 )
 
-data class ProyectoDto(
+data class ProjectDto(
     val id: Long? = null,
     val titulo: String? = null,
     val descripcion: String? = null,
@@ -83,7 +83,7 @@ data class ProyectoDto(
     val actualizadoEn: String? = null,
 )
 
-data class EventoDto(
+data class EventDto(
     val id: Long? = null,
     val proyectoId: Long? = null,
     val nombre: String? = null,
@@ -98,7 +98,7 @@ data class EventoDto(
 )
 
 /** Sin datos personales: solo el código sintético y el tipo de participante (caso §3.2 y §5.1). */
-data class AsistenteDto(
+data class AttendeeDto(
     val id: Long? = null,
     val codigo: String? = null,
     val tipo: String? = null,
@@ -109,7 +109,7 @@ data class AsistenteDto(
 // ------------------------------------------------------------------ sincronización por lotes
 
 /** Una marcación pendiente. Lo que se envía; no hay campo del usuario que registra: sale del token. */
-data class AsistenciaSyncDto(
+data class AttendanceSyncDto(
     val uuid: String,
     val eventoId: Long,
     val asistenteId: Long,
@@ -119,29 +119,29 @@ data class AsistenciaSyncDto(
     val longitud: Double? = null,
 )
 
-data class SincronizarAsistenciasRequest(val registros: List<AsistenciaSyncDto>)
+data class SyncAttendancesRequest(val registros: List<AttendanceSyncDto>)
 
 /**
  * Un asistente dado de alta en terreno (caso §3.1). Solo el uuid del teléfono y el tipo: el código sintético y la
  * condición de "sin inscripción" los decide el servidor. Sin datos personales (caso §5.1).
  */
-data class AsistenteSyncDto(
+data class AttendeeSyncDto(
     val uuid: String,
     /** ESTUDIANTE, VECINO o DOCENTE. */
     val tipo: String,
 )
 
-data class SincronizarAsistentesRequest(val registros: List<AsistenteSyncDto>)
+data class SyncAttendeesRequest(val registros: List<AttendeeSyncDto>)
 
-data class LoteAsistentesDto(
+data class AttendeeBatchDto(
     val aceptados: Int? = null,
     val duplicados: Int? = null,
     val rechazados: Int? = null,
-    val resultados: List<ResultadoAsistenteDto>? = null,
+    val resultados: List<AttendeeResultDto>? = null,
 )
 
-/** A diferencia de [ResultadoSyncDto], trae el id y el código REALES que el servidor asignó. */
-data class ResultadoAsistenteDto(
+/** A diferencia de [SyncResultDto], trae el id y el código REALES que el servidor asignó. */
+data class AttendeeResultDto(
     val indice: Int? = null,
     val uuid: String? = null,
     /** ACEPTADO, DUPLICADO o RECHAZADO. */
@@ -152,7 +152,7 @@ data class ResultadoAsistenteDto(
     val detalle: String? = null,
 )
 
-data class EncuestaSyncDto(
+data class SurveySyncDto(
     val uuid: String,
     val asistenciaUuid: String,
     val satisfaccion: Int,
@@ -161,16 +161,16 @@ data class EncuestaSyncDto(
     val enviadaEn: String,
 )
 
-data class SincronizarEncuestasRequest(val registros: List<EncuestaSyncDto>)
+data class SyncSurveysRequest(val registros: List<SurveySyncDto>)
 
-data class LoteSyncDto(
+data class SyncBatchDto(
     val aceptados: Int? = null,
     val duplicados: Int? = null,
     val rechazados: Int? = null,
-    val resultados: List<ResultadoSyncDto>? = null,
+    val resultados: List<SyncResultDto>? = null,
 )
 
-data class ResultadoSyncDto(
+data class SyncResultDto(
     val indice: Int? = null,
     val uuid: String? = null,
     /** ACEPTADO, DUPLICADO o RECHAZADO. */
@@ -184,7 +184,7 @@ data class ResultadoSyncDto(
 
 // ------------------------------------------------------------------ quórum
 
-data class ResumenEventoDto(
+data class EventSummaryDto(
     val eventoId: Long? = null,
     val nombre: String? = null,
     val cuposMaximos: Int? = null,
@@ -206,7 +206,7 @@ data class ResumenEventoDto(
 // ------------------------------------------------------------------ mantenedores del coordinador
 
 /** Cuerpo de POST/PUT /api/proyectos. Las fechas van como "yyyy-MM-dd"; [estado]: PLANIFICADO, EN_CURSO o CERRADO. */
-data class ProyectoRequest(
+data class ProjectRequest(
     val titulo: String,
     val descripcion: String?,
     val areaTematica: String,
@@ -217,7 +217,7 @@ data class ProyectoRequest(
 )
 
 /** Cuerpo de POST/PUT /api/eventos. [fechaHoraProgramada] es un instante ISO en UTC. */
-data class EventoRequest(
+data class EventRequest(
     val proyectoId: Long,
     val nombre: String,
     val fechaHoraProgramada: String,
@@ -230,7 +230,7 @@ data class EventoRequest(
 )
 
 /** Una fila de GET /api/asistentes: el código lo genera el servidor y no lleva datos personales. */
-data class AsistenteFilaDto(
+data class AttendeeRowDto(
     val id: Long? = null,
     val codigo: String? = null,
     val tipo: String? = null,
@@ -240,6 +240,6 @@ data class AsistenteFilaDto(
 )
 
 /** Alta de [cantidad] asistentes (1 a 200) de un mismo tipo. */
-data class AsistenteAltaRequest(val tipo: String, val estadoInscripcion: String?, val cantidad: Int?)
+data class AttendeeCreateRequest(val tipo: String, val estadoInscripcion: String?, val cantidad: Int?)
 
-data class AsistenteEdicionRequest(val tipo: String, val estadoInscripcion: String)
+data class AttendeeUpdateRequest(val tipo: String, val estadoInscripcion: String)

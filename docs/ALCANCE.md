@@ -59,8 +59,8 @@ Cada rol se decide por el grupo del token (`cognito:groups`) y el servidor respo
 | **RF-20** | Ver los **talleres próximos** con cupos disponibles; **inscribirse y cancelar** (409 si no hay cupo, ya está inscrito o el taller ya ocurrió) | Asistente | Media | U |
 | **RF-21** | Mostrar la **credencial QR propia** | Asistente | Media | U · sin verificar con lector |
 | **RF-22** | **Cerrar sesión** sin perder los registros pendientes de ese usuario | Todos | Media | U |
-| **RF-23** | **Recuperar la contraseña** | Todos | Baja | API: existe pero **sin prueba automática**; web: **implementado** (`/#/recuperar`; no se prueba contra el backend real por decisión del estudiante); app: **no implementado** |
-| **RF-24** | **Panel web** del coordinador: ingreso, proyectos, eventos, quórum, asistentes, credenciales e informe | Coordinador | Alta | U (223 pruebas); sin verificar contra el servidor real |
+| **RF-23** | **Recuperar la contraseña** | Todos | Baja | API: implementado y con pruebas del controlador; web: **implementado** (`/#/recuperar`; no se prueba contra el backend real por decisión del estudiante); app: **no implementado** |
+| **RF-24** | **Panel web** del coordinador: ingreso, proyectos, eventos, quórum, asistentes, credenciales e informe | Coordinador | Alta | U (233 pruebas); sin verificar contra el servidor real |
 
 ## 4. Requerimientos no funcionales (RNF)
 
@@ -74,7 +74,7 @@ Cada rol se decide por el grupo del token (`cognito:groups`) y el servidor respo
 | **RNF-06** | Privacidad | **Sin datos personales reales** (caso §5.1) | Asistentes con código sintético y tipo; datos de prueba ficticios; el CSV no identifica a nadie | Revisión |
 | **RNF-07** | Compatibilidad | Android **8.0 (API 26) o superior** | `minSdk = 26`, `targetSdk = 37` | Compila; probado en Android API 37 (emulador) |
 | **RNF-08** | Usabilidad | Botones grandes (56 dp principales, ≥ 48 dp táctiles), una mano, español simple, **modo claro y oscuro** | Tema Material 3 propio; componentes comunes | E (claro); modo oscuro y teléfono sin verificar |
-| **RNF-09** | Mantenibilidad | **MVVM estricto**: la pantalla solo dibuja y el ViewModel solo conoce repositorios | 8 repositorios; ningún ViewModel importa DAO ni Retrofit | `grep` de imports · 195 pruebas |
+| **RNF-09** | Mantenibilidad | **MVVM estricto**: la pantalla solo dibuja y el ViewModel solo conoce repositorios | 8 repositorios; ningún ViewModel importa DAO ni Retrofit | `grep` de imports · 199 pruebas |
 | **RNF-10** | Calidad | Cobertura mínima de **30 %** verificable | JaCoCo: **82 %** de líneas en la lógica; 28 % contando también las pantallas de Compose | Reporte JaCoCo |
 | **RNF-11** | Evolución | Cambios de esquema sin perder datos | Migraciones de Room y esquemas exportados; no se usa `fallbackToDestructiveMigration`; Flyway en el servidor | Pruebas de migración instrumentadas **sin ejecutar** |
 | **RNF-12** | Portabilidad | La URL de la API no está escrita en el código | `.env` → `BuildConfig` → `AppConfig` | Verificado |
@@ -168,7 +168,7 @@ Monitor abre el evento ─► escanea QR / elige de la lista ─► [Room: PENDI
 | **iOS** y **tablets** | El caso pide Android en teléfono (iOS «si aplica») |
 | **Publicación en Google Play** | El caso es un **MVP académico** (§5.1); la app **no está publicada**. Se genera un AAB firmado solo como entregable |
 | Datos personales reales, biometría | Prohibido por el caso (§5.1) |
-| Recuperar contraseña desde la app y la web | La API ya lo ofrece; falta la pantalla (RF-23) |
+| Recuperar contraseña desde la app | La API y la web ya lo ofrecen; en la app falta la pantalla (RF-23) |
 | Gráficos en el informe, horas de participación por estudiante | Pendientes; hoy hay tablas y conteos |
 | Propagar borrados del catálogo a teléfonos ya sincronizados | Límite conocido: el catálogo incremental solo envía lo nuevo o modificado |
 | Propiedad usuario ↔ proyecto | Hoy cualquier coordinador edita cualquier proyecto |
@@ -179,24 +179,24 @@ Pantallas de la app Android (`ui/…`); pruebas de la app (`app/src/test`) y del
 
 | RF | Pantalla (Android) | Endpoint | Pruebas |
 |---|---|---|---|
-| RF-01, RF-02, RF-22 | `LoginScreen`, `PerfilScreen` | `POST /api/auth/login`, `/refresh`, `/logout` | `AuthFlowTest`, `ViewModelsTest`, `ViewModelsPantallasTest`; backend: `AuthControllerTest`, `AuthServiceTest` |
-| RF-03 | Navegación por rol (`Navegacion.kt`) | Todas las rutas protegidas (401/403) | `JwtClaimsTest`, `UserInfoTest`; backend: `SyncSeguridadTest`, `SyncSeguridadDecoderRealTest`, `JwtAuthoritiesConverterTest` |
-| RF-04 | `EventosScreen`, `EventoDetalleScreen` | `GET /api/sync/catalogo` | `SyncEngineTest`, `SyncApiContractTest`, `RepositoriosTest`; backend: `SyncControllerTest`, `SyncServiceTest` |
-| RF-05 | `EscanerScreen` | `POST /api/sync/asistencias` | `CodigoQrTest`, `ViewModelsTest`, `RegistroRepositoryTest` |
-| RF-06, RF-08 | `ListaAsistentesScreen` | `POST /api/sync/asistencias` | `ViewModelsTest`, `RegistroRepositoryTest` |
-| RF-07 | `ListaAsistentesScreen` (diálogo «persona sin inscripción») | `POST /api/sync/asistentes` | `AltaEnTerrenoRepositoryTest`, `AltaEnTerrenoViewModelTest`, `AltaEnTerrenoSyncTest`, `AsistentesApiContractTest`; backend: `AsistenteAltaTest` |
-| RF-09, RF-10, RF-11 | `SincronizacionScreen`, `EventosScreen` | `POST /api/sync/{asistentes,asistencias,encuestas}` | `SyncEngineTest`, `ViewModelsPantallasTest`, `RepositoriosTest`; backend: `SyncPersistenciaTest`, `SyncServiceTest` |
-| RF-12 | `EncuestaScreen` | `POST /api/sync/encuestas` | `RegistroRepositoryTest`, `ViewModelsPantallasTest` |
-| RF-13 | `EventoDetalleScreen` (estado de la ubicación) | (en el lote de asistencias) | `ViewModelsTest`, `RepositoriosTest`; backend: `GeoTest` |
-| RF-14 | Avisos de cada pantalla, `TarjetaResultado` | — | `ViewModelsTest`, `AltaEnTerrenoViewModelTest` |
-| RF-15 | `GestionScreen`, `ProyectosGestionScreen`, `EventosGestionScreen`, `AsistentesGestionScreen` | `POST/PUT/DELETE /api/proyectos`, `/api/eventos`, `/api/asistentes` | `GestionTest`, `RepositoriosTest`; backend: `CatalogoAdminControllerTest`, `AsistentesGestionTest`, `QuorumMinimoTest` |
-| RF-16 | `ResumenScreen` | `GET /api/eventos/{id}/resumen` | `ViewModelsTest`, `RepositoriosTest`; backend: `AsistenciasEventoTest`, `QuorumMinimoTest` |
-| RF-17 | `CredencialesScreen` | (usa el catálogo) | `CodigoQrTest`, `ViewModelsPantallasTest` |
-| RF-18 | Web: `/#/informes` | `GET /api/informes`, `/api/eventos/{id}/asistencias` | Web: pruebas de `InformesPagina` y `utils/csv`; backend: `InformeTest`, `AsistenciasEventoTest` |
-| RF-19 | `RegistroScreen` | `POST /api/auth/registro-asistente` | `ViewModelsPantallasTest`; backend: `CuentaAsistenteTest` |
-| RF-20 | `TalleresScreen` | `GET /api/mi/talleres`, `POST/DELETE /api/mi/talleres/{id}/inscripcion` | `ViewModelsPantallasTest`, `RepositoriosTest`; backend: `CuentaAsistenteTest` |
-| RF-21 | `CredencialScreen` | `GET /api/mi/perfil` | `ViewModelsPantallasTest`; backend: `MiPerfilDtoTest` |
-| RF-23 | — (sin pantalla) | `POST /api/auth/olvide-contrasena/{solicitar,confirmar}` | **Ninguna prueba que se ejecute**: en `fs2-api/src/test` solo hay un archivo `AuthIntegrationTest.backup` (no corre). Pendiente (ver `ROADMAP_API.md`, A-25) |
-| RF-24 | Web: `/#/`, `/#/ingresar`, `/#/eventos/:id`, `/#/proyectos/…`, `/#/asistentes`, `/#/informes` | Todas las de coordinador | Web: 223 pruebas (Vitest Browser Mode) |
+| RF-01, RF-02, RF-22 | `LoginScreen`, `ProfileScreen` | `POST /api/auth/login`, `/refresh`, `/logout` | `AuthFlowTest`, `ViewModelsTest`, `ScreenViewModelsTest`; backend: `AuthControllerTest`, `AuthServiceTest` |
+| RF-03 | Navegación por rol (`Navigation.kt`) | Todas las rutas protegidas (401/403) | `JwtClaimsTest`, `UserInfoTest`; backend: `SyncSecurityTest`, `SyncSecurityRealDecoderTest`, `JwtAuthoritiesConverterTest` |
+| RF-04 | `EventsScreen`, `EventDetailScreen` | `GET /api/sync/catalogo` | `SyncEngineTest`, `SyncApiContractTest`, `RepositoriesTest`; backend: `SyncControllerTest`, `SyncServiceTest` |
+| RF-05 | `ScannerScreen` | `POST /api/sync/asistencias` | `QrCodeTest`, `ViewModelsTest`, `CheckInRepositoryTest` |
+| RF-06, RF-08 | `AttendeeListScreen` | `POST /api/sync/asistencias` | `ViewModelsTest`, `CheckInRepositoryTest` |
+| RF-07 | `AttendeeListScreen` (diálogo «persona sin inscripción») | `POST /api/sync/asistentes` | `FieldRegistrationRepositoryTest`, `FieldRegistrationViewModelTest`, `FieldRegistrationSyncTest`, `AttendeesApiContractTest`; backend: `AttendeeCreateTest` |
+| RF-09, RF-10, RF-11 | `SyncScreen`, `EventsScreen` | `POST /api/sync/{asistentes,asistencias,encuestas}` | `SyncEngineTest`, `ScreenViewModelsTest`, `RepositoriesTest`; backend: `SyncPersistenceTest`, `SyncServiceTest` |
+| RF-12 | `SurveyScreen` | `POST /api/sync/encuestas` | `CheckInRepositoryTest`, `ScreenViewModelsTest` |
+| RF-13 | `EventDetailScreen` (estado de la ubicación) | (en el lote de asistencias) | `ViewModelsTest`, `RepositoriesTest`; backend: `GeoTest` |
+| RF-14 | Avisos de cada pantalla, `ResultCard` | — | `ViewModelsTest`, `FieldRegistrationViewModelTest` |
+| RF-15 | `ManagementScreen`, `ProjectManagementScreen`, `EventManagementScreen`, `AttendeeManagementScreen` | `POST/PUT/DELETE /api/proyectos`, `/api/eventos`, `/api/asistentes` | `ManagementTest`, `RepositoriesTest`; backend: `CatalogAdminControllerTest`, `AttendeeManagementTest`, `MinimumQuorumTest` |
+| RF-16 | `SummaryScreen` | `GET /api/eventos/{id}/resumen` | `ViewModelsTest`, `RepositoriesTest`; backend: `EventAttendancesTest`, `MinimumQuorumTest` |
+| RF-17 | `CredentialsScreen` | (usa el catálogo) | `QrCodeTest`, `ScreenViewModelsTest` |
+| RF-18 | Web: `/#/informes` | `GET /api/informes`, `/api/eventos/{id}/asistencias` | Web: pruebas de `ReportsPage` y `utils/csv`; backend: `ReportTest`, `EventAttendancesTest` |
+| RF-19 | `SignUpScreen` | `POST /api/auth/registro-asistente` | `ScreenViewModelsTest`; backend: `AttendeeAccountTest` |
+| RF-20 | `WorkshopsScreen` | `GET /api/mi/talleres`, `POST/DELETE /api/mi/talleres/{id}/inscripcion` | `ScreenViewModelsTest`, `RepositoriesTest`; backend: `AttendeeAccountTest` |
+| RF-21 | `CredentialScreen` | `GET /api/mi/perfil` | `ScreenViewModelsTest`; backend: `MyProfileDtoTest` |
+| RF-23 | App: sin pantalla · Web: `/#/recuperar` | `POST /api/auth/olvide-contrasena/{solicitar,confirmar}` | Backend: `PasswordRecoveryControllerTest`; web: pruebas de `RecoverPage`. Sin prueba contra el servidor real |
+| RF-24 | Web: `/#/`, `/#/ingresar`, `/#/eventos/:id`, `/#/proyectos/…`, `/#/asistentes`, `/#/informes` | Todas las de coordinador | Web: 233 pruebas (Vitest Browser Mode) |
 
 > Esta matriz se revisa cada vez que cambia una pantalla, un endpoint o una prueba. Si una fila deja de ser cierta, se corrige en el mismo commit.

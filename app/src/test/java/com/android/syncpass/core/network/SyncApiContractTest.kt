@@ -117,10 +117,10 @@ class SyncApiContractTest {
         )
 
         val respuesta = api.subirAsistencias(
-            SincronizarAsistenciasRequest(
+            SyncAttendancesRequest(
                 listOf(
-                    AsistenciaSyncDto("9f1c", 12, 340, "2026-10-28T15:04:11Z", -33.5122, -70.6001),
-                    AsistenciaSyncDto("a7b2", 12, 341, "2026-10-28T15:05:02Z"),
+                    AttendanceSyncDto("9f1c", 12, 340, "2026-10-28T15:04:11Z", -33.5122, -70.6001),
+                    AttendanceSyncDto("a7b2", 12, 341, "2026-10-28T15:05:02Z"),
                 ),
             ),
         )
@@ -158,7 +158,7 @@ class SyncApiContractTest {
     fun `la peticion de asistencias no incluye ningun campo del usuario que registra`() = runBlocking {
         servidor.enqueue(json("""{"success":true,"data":{"resultados":[]}}"""))
 
-        api.subirAsistencias(SincronizarAsistenciasRequest(listOf(AsistenciaSyncDto("u", 1, 2, "2026-10-28T15:04:11Z"))))
+        api.subirAsistencias(SyncAttendancesRequest(listOf(AttendanceSyncDto("u", 1, 2, "2026-10-28T15:04:11Z"))))
 
         val cuerpo = servidor.takeRequest().body.readUtf8()
         assertTrue("el servidor lo toma del token: $cuerpo", !cuerpo.contains("registradoPor"))
@@ -181,8 +181,8 @@ class SyncApiContractTest {
         )
 
         val respuesta = api.subirEncuestas(
-            SincronizarEncuestasRequest(
-                listOf(EncuestaSyncDto("e51a", "9f1c", 5, 4, "Muy útil", "2026-10-28T16:10:00Z")),
+            SyncSurveysRequest(
+                listOf(SurveySyncDto("e51a", "9f1c", 5, 4, "Muy útil", "2026-10-28T16:10:00Z")),
             ),
         )
 

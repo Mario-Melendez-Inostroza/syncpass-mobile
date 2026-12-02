@@ -19,13 +19,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import com.android.syncpass.ui.AppNavegacion
-import com.android.syncpass.ui.asistente.AsistenteNavegacion
-import com.android.syncpass.ui.asistente.RegistroScreen
+import com.android.syncpass.ui.AppNavigation
+import com.android.syncpass.ui.attendee.AttendeeNavigation
+import com.android.syncpass.ui.attendee.SignUpScreen
 import com.android.syncpass.ui.LocalContenedor
 import com.android.syncpass.ui.login.LoginScreen
-import com.android.syncpass.ui.sesion.EstadoSesion
-import com.android.syncpass.ui.sesion.SesionViewModel
+import com.android.syncpass.ui.session.SessionState
+import com.android.syncpass.ui.session.SessionViewModel
 import com.android.syncpass.ui.theme.SyncPassTheme
 import com.android.syncpass.ui.viewModelDe
 
@@ -38,7 +38,7 @@ class MainActivity : ComponentActivity() {
             val oscuro by contenedor.temaPrefs.oscuro.collectAsStateWithLifecycle()
             SyncPassTheme(oscuro = oscuro) {
                 CompositionLocalProvider(LocalContenedor provides contenedor) {
-                    Raiz()
+                    AppRoot()
                 }
             }
         }
@@ -50,27 +50,27 @@ class MainActivity : ComponentActivity() {
  * cerrar sesión (o que el servidor rechace la renovación) devuelve al login sin navegar a mano.
  */
 @Composable
-private fun Raiz() {
-    val sesion = viewModelDe { SesionViewModel(it.authRepository) }
+private fun AppRoot() {
+    val sesion = viewModelDe { SessionViewModel(it.authRepository) }
     val estado by sesion.estado.collectAsStateWithLifecycle()
     val contenedor = LocalContenedor.current
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         when (val actual = estado) {
-            EstadoSesion.Cargando ->
+            SessionState.Checking ->
                 Box(Modifier.fillMaxSize()) { CircularProgressIndicator(Modifier.align(Alignment.Center)) }
-            EstadoSesion.SinSesion -> {
+            SessionState.NoSession -> {
                 var creandoCuenta by rememberSaveable { mutableStateOf(false) }
-                if (creandoCuenta) RegistroScreen(onVolver = { creandoCuenta = false })
+                if (creandoCuenta) SignUpScreen(onVolver = { creandoCuenta = false })
                 else LoginScreen(onCrearCuenta = { creandoCuenta = true })
             }
-            is EstadoSesion.Activa -> {
+            is SessionState.Active -> {
                 // Al entrar (o volver a abrir la app con sesión) se envía lo que haya pendiente y se baja el catálogo.
                 if (actual.usuario.soloAsistente) {
-                    AsistenteNavegacion(actual.usuario)
+                    AttendeeNavigation(actual.usuario)
                 } else {
                     LaunchedEffect(actual.usuario.sub) { contenedor.syncScheduler.solicitarAhora() }
-                    AppNavegacion(actual.usuario)
+                    AppNavigation(actual.usuario)
                 }
             }
         }

@@ -27,8 +27,8 @@ object ApiErrors {
         (error as? HttpException)?.let { cuerpo(it)?.mensaje }
 
     /** Cuerpo de error del backend ({error, mensaje, status, detalles}), o null si no es ese formato. */
-    fun cuerpo(error: HttpException): ErrorDto? = runCatching {
-        error.response()?.errorBody()?.string()?.let { gson.fromJson(it, ErrorDto::class.java) }
+    fun cuerpo(error: HttpException): ApiErrorDto? = runCatching {
+        error.response()?.errorBody()?.string()?.let { gson.fromJson(it, ApiErrorDto::class.java) }
     }.getOrNull()
 
     private fun describirHttp(error: HttpException): String {

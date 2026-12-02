@@ -20,11 +20,11 @@ el estado del proyecto en `docs/ROADMAP.md`.
 
 ```
 app/src/main/java/com/android/syncpass/
-  ui/          Compose + ViewModels, una carpeta por pantalla (asistencia, asistente, gestion, eventos, perfil, theme …)
+  ui/          Compose + ViewModels, una carpeta por pantalla (attendance, attendee, management, events, profile, theme …)
   sync/        SyncEngine (lógica pura), SyncWork (WorkManager)
   data/        repository/ (los repositorios que usan los ViewModels), local/ (Room y *LocalDataSource), remote/ (*RemoteDataSource), Mappers
   core/config/ AppConfig (URL de la API desde .env, nunca en el código)
-  core/        auth/, network/ (Retrofit, DTO), qr/, TemaPrefs
+  core/        auth/, network/ (Retrofit, DTO), qr/, ThemePrefs
   AppContainer inyección de dependencias manual
 ```
 

@@ -137,34 +137,34 @@ sean locales (Room) o remotos (Retrofit).
 ```mermaid
 flowchart TB
     subgraph view["View · ui/ (Jetpack Compose)"]
-        nav["<b>Navegacion</b><br/>Rutas por rol"]
-        screens["<b>Screens</b><br/>Login · Eventos · EventoDetalle · Marcar (QR y lista)<br/>Encuesta · Sincronización · Perfil · Credenciales<br/>Resumen (quórum) · Gestión · Registro · Talleres · Credencial"]
-        comps["<b>Componentes</b><br/>PantallaBase · CamaraEscaner · tema claro/oscuro"]
+        nav["<b>Navigation</b><br/>Rutas por rol"]
+        screens["<b>Screens</b><br/>Login · Events · EventDetail · CheckIn (QR y lista)<br/>Survey · Sync · Profile · Credentials<br/>Summary (quórum) · Management · SignUp · Workshops · Credential"]
+        comps["<b>Components</b><br/>BaseScreen · ScannerCamera · tema claro/oscuro"]
     end
 
     subgraph vm["ViewModel · ui/**/*ViewModel.kt (estado como StateFlow + UiState)"]
-        vms["<b>16 ViewModels</b> + base MantenedorViewModel<br/>LoginViewModel · EventosViewModel · MarcarViewModel · EncuestaViewModel ·<br/>SincronizacionViewModel · PerfilViewModel · SesionViewModel · ResumenViewModel ·<br/>TalleresViewModel · GestionViewModels …"]
+        vms["<b>16 ViewModels</b> + base CrudViewModel<br/>LoginViewModel · EventsViewModel · CheckInViewModel · SurveyViewModel ·<br/>SyncViewModel · ProfileViewModel · SessionViewModel · SummaryViewModel ·<br/>WorkshopsViewModel · ViewModels de gestión …"]
     end
 
     subgraph repo["Model · Repository · data/repository/ y core/auth/"]
-        r1["RegistroRepository<br/><i>reglas de marcación y encuesta</i>"]
-        r2["CatalogoRepository<br/><i>eventos, asistentes, asistencias</i>"]
-        r3["SincronizacionRepository<br/><i>pendientes, fallidos, sincronizar</i>"]
-        r4["UbicacionRepository"]
-        r5["MiCuentaRepository"]
-        r6["ResumenRepository"]
-        r7["GestionRepository"]
+        r1["CheckInRepository<br/><i>reglas de marcación y encuesta</i>"]
+        r2["CatalogRepository<br/><i>eventos, asistentes, asistencias</i>"]
+        r3["SyncRepository<br/><i>pendientes, fallidos, sincronizar</i>"]
+        r4["LocationRepository"]
+        r5["MyAccountRepository"]
+        r6["SummaryRepository"]
+        r7["ManagementRepository"]
         r8["AuthRepository<br/><i>login, refresh, sesión</i>"]
     end
 
     subgraph local["Local"]
-        room[("<b>Room</b> · AppDatabase<br/>CatalogoDao · AsistenciaDao · EncuestaDao<br/>5 entidades, migraciones")]
+        room[("<b>Room</b> · AppDatabase<br/>CatalogDao · AttendanceDao · SurveyDao<br/>5 entidades, migraciones")]
         ds[("<b>Tokens cifrados</b><br/>DataStore + Android Keystore<br/>(TokenStorage)")]
-        prefs[("<b>Preferencias</b><br/>SyncPrefs (DataStore)<br/>TemaPrefs (SharedPreferences)")]
+        prefs[("<b>Preferencias</b><br/>SyncPrefs (DataStore)<br/>ThemePrefs (SharedPreferences)")]
     end
 
     subgraph remote["Remote · core/network/"]
-        apis["<b>Retrofit</b><br/>AuthApi · SesionApi · MiCuentaApi<br/>GestionApi · SyncPassApi"]
+        apis["<b>Retrofit</b><br/>AuthApi · SessionApi · MyAccountApi<br/>ManagementApi · SyncPassApi"]
         intc["<b>OkHttp</b><br/>TokenInterceptor ·<br/>TokenAuthenticator (renueva en 401)"]
     end
 
@@ -216,7 +216,7 @@ flowchart TB
 
 | Capa | Dónde está | Responsabilidad | Regla |
 |---|---|---|---|
-| **View** | `ui/**/*Screen.kt`, `ui/componentes/`, `ui/Navegacion.kt` | Dibujar el estado y avisar los toques | No toma decisiones; no conoce repositorios ni DAOs |
+| **View** | `ui/**/*Screen.kt`, `ui/components/`, `ui/Navigation.kt` | Dibujar el estado y avisar los toques | No toma decisiones; no conoce repositorios ni DAOs |
 | **ViewModel** | `ui/**/*ViewModel.kt` y `*UiState.kt` | Guardar el estado de la pantalla (`StateFlow`) y ejecutar las acciones; sobrevive a girar la pantalla | **Solo conoce repositorios** (comprobado: ningún ViewModel importa un DAO, una API de Retrofit, `SyncEngine` ni `SyncScheduler`) |
 | **Repository** | `data/repository/` (7) y `core/auth/AuthRepository.kt` | Único punto de acceso a los datos; decide si algo sale de Room o del servidor | Los ViewModels no saben de dónde vienen los datos; los repositorios dependen de **Datasource**, no de un DAO ni de Retrofit |
 | **Datasource** | `data/local/LocalDataSources.kt` y `data/remote/RemoteDataSources.kt` | Envuelven cada DAO de Room (Local) y cada API de Retrofit (Remote) y exponen sus mismas operaciones | Es lo único que el Repository usa para tocar Room o la red |
@@ -226,12 +226,12 @@ flowchart TB
 
 ### Cómo viaja una marcación de asistencia (offline-first)
 
-1. El monitor escanea un QR (`CamaraEscaner`, CameraX + ML Kit) en `MarcarScreens`.
-2. `MarcarViewModel` pide la ubicación a `UbicacionRepository` (opcional: sin permiso o señal, se sigue sin ella).
-3. `RegistroRepository.marcarAsistencia` valida (evento y asistente existen, no está ya marcado) y guarda en **Room** con
+1. El monitor escanea un QR (`ScannerCamera`, CameraX + ML Kit) en `CheckInScreens`.
+2. `CheckInViewModel` pide la ubicación a `LocationRepository` (opcional: sin permiso o señal, se sigue sin ella).
+3. `CheckInRepository.marcarAsistencia` valida (evento y asistente existen, no está ya marcado) y guarda en **Room** con
    `estadoSync = PENDIENTE` y un `uuid` propio. **No necesita red.**
-4. `SincronizacionRepository.solicitarEnvio()` pide a WorkManager que envíe en cuanto haya conexión.
-5. `SyncEngine` sube los lotes en orden (asistentes nuevos → asistencias → encuestas) y marca cada registro `SINCRONIZADO` o
+4. `SyncRepository.solicitarEnvio()` pide a WorkManager que envíe en cuanto haya conexión.
+5. `SyncEngine` primero baja el catálogo, luego sube los lotes en orden (asistentes nuevos → asistencias → encuestas) y marca cada registro `SINCRONIZADO` o
    `FALLIDO` con su motivo. El botón **Sincronizar ahora** hace lo mismo a mano.
 
 ### Secuencia: inicio de sesión y renovación de token
@@ -271,14 +271,14 @@ sequenceDiagram
     Rep->>Room: guarda con estadoSync = PENDIENTE y uuid propio
     Rep->>WM: solicitarEnvio()
     WM->>SE: cuando hay conexión
+    SE->>API: GET /api/sync/catalogo
+    API-->>SE: catálogo incremental
+    SE->>Room: actualiza el catálogo
     SE->>API: POST /api/sync/asistentes (nuevos)
     SE->>API: POST /api/sync/asistencias
     SE->>API: POST /api/sync/encuestas
     API-->>SE: ACEPTADO, DUPLICADO o RECHAZADO por registro
     SE->>Room: SINCRONIZADO o FALLIDO con motivo
-    SE->>API: GET /api/sync/catalogo
-    API-->>SE: catálogo incremental
-    SE->>Room: actualiza el catálogo
 ```
 
 Estos dos diagramas están escritos en Mermaid (GitHub los dibuja); no se exportaron a imagen como los C4.
@@ -293,13 +293,14 @@ Estos dos diagramas están escritos en Mermaid (GitHub los dibuja); no se export
 
 ## Limitaciones y lo que no está comprobado
 
-- **Login real con un usuario de cada rol:** no se ha recorrido de punta a punta desde la app (hace falta una cuenta real; la hace el
-  estudiante). Sí se comprobó que `GET /api/health` responde 200, que una ruta protegida sin token responde 401 y que un login con
+- **Login real con un usuario de cada rol:** desde la app solo se recorrió el del Coordinador; faltan Monitor y Asistente (hacen falta
+  cuentas reales). Sí se comprobó que `GET /api/health` responde 200, que una ruta protegida sin token responde 401 y que un login con
   datos vacíos responde 400.
 - **RLS y Data API de Supabase:** no revisados. La base solo la usa la API, no los clientes.
-- **Validación de `aud` y `token_use` del JWT** en la API: pendiente (mejora de seguridad registrada).
+- **Validación del JWT en la API:** emisor, firma, caducidad, `token_use=access` y `client_id` (`AccessTokenValidator`). El access
+  token de Cognito no trae `aud`; su equivalente es `client_id`, que solo se comprueba si está configurado.
 - **Capa `Datasource`:** agregada el 1-dic (la rúbrica la nombra; el proyecto de referencia del profesor no la tiene). Son envoltorios finos
-  por delegación (`class CatalogoLocalDataSource(dao: CatalogoDao) : CatalogoDao by dao`): no agregan lógica. `SyncEngine` y `SyncEstado`
+  por delegación (`class CatalogLocalDataSource(dao: CatalogDao) : CatalogDao by dao`): no agregan lógica. `SyncEngine` y `SyncState`
   (capa de sincronización, no de pantallas) siguen usando los DAO directamente.
 - **Equivalencia de perfiles** con la rúbrica (Estudiante, Docente, Voluntario): ver C1; el perfil «Administrador» no existe.
 - Los diagramas describen lo implementado hoy; si cambia la arquitectura, se actualizan en el mismo commit.

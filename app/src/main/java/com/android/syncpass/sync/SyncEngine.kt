@@ -1,22 +1,22 @@
 package com.android.syncpass.sync
 
-import com.android.syncpass.core.Reloj
-import com.android.syncpass.core.network.ResultadoAsistenteDto
-import com.android.syncpass.core.network.ResultadoSyncDto
-import com.android.syncpass.core.network.SincronizarAsistentesRequest
-import com.android.syncpass.core.network.SincronizarAsistenciasRequest
-import com.android.syncpass.core.network.SincronizarEncuestasRequest
+import com.android.syncpass.core.TimeSource
+import com.android.syncpass.core.network.AttendeeResultDto
+import com.android.syncpass.core.network.SyncResultDto
+import com.android.syncpass.core.network.SyncAttendeesRequest
+import com.android.syncpass.core.network.SyncAttendancesRequest
+import com.android.syncpass.core.network.SyncSurveysRequest
 import com.android.syncpass.core.network.SyncPassApi
-import com.android.syncpass.data.Transaccion
+import com.android.syncpass.data.Transaction
 import com.android.syncpass.data.aDto
 import com.android.syncpass.data.aEntidad
-import com.android.syncpass.data.local.AsistenciaDao
-import com.android.syncpass.data.local.AsistenciaEntity
-import com.android.syncpass.data.local.AsistenteEntity
-import com.android.syncpass.data.local.CatalogoDao
-import com.android.syncpass.data.local.EncuestaDao
-import com.android.syncpass.data.local.EncuestaEntity
-import com.android.syncpass.data.local.EstadoSync
+import com.android.syncpass.data.local.AttendanceDao
+import com.android.syncpass.data.local.AttendanceEntity
+import com.android.syncpass.data.local.AttendeeEntity
+import com.android.syncpass.data.local.CatalogDao
+import com.android.syncpass.data.local.SurveyDao
+import com.android.syncpass.data.local.SurveyEntity
+import com.android.syncpass.data.local.SyncStatus
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import retrofit2.HttpException
@@ -25,7 +25,7 @@ import java.io.IOException
 /** Cuántos registros de cada tipo se mandan por petición. El servidor admite hasta 500. */
 const val TAMANO_LOTE = 100
 
-data class ResumenCatalogo(val proyectos: Int, val eventos: Int, val asistentes: Int) {
+data class CatalogSummary(val proyectos: Int, val eventos: Int, val asistentes: Int) {
     val hayNovedades: Boolean get() = proyectos + eventos + asistentes > 0
 }
 
@@ -34,32 +34,32 @@ data class ResumenCatalogo(val proyectos: Int, val eventos: Int, val asistentes:
  * @property fallidos rechazados definitivamente; quedan visibles con su motivo.
  * @property pendientes siguen esperando (p. ej. una encuesta cuya asistencia aún no llega).
  */
-data class ResumenLote(val sincronizados: Int, val fallidos: Int, val pendientes: Int)
+data class BatchSummary(val sincronizados: Int, val fallidos: Int, val pendientes: Int)
 
-data class ResumenSync(
-    val catalogo: ResumenCatalogo,
-    val asistencias: ResumenLote,
-    val encuestas: ResumenLote,
+data class SyncSummary(
+    val catalogo: CatalogSummary,
+    val asistencias: BatchSummary,
+    val encuestas: BatchSummary,
     /** Altas de asistentes hechas en terreno (caso §3.1). No suman a [totalSincronizados]: viajan con su asistencia. */
-    val asistentesNuevos: ResumenLote = ResumenLote(0, 0, 0),
+    val asistentesNuevos: BatchSummary = BatchSummary(0, 0, 0),
 ) {
     val totalSincronizados: Int get() = asistencias.sincronizados + encuestas.sincronizados
 }
 
-sealed interface ResultadoSync {
-    data class Completa(val resumen: ResumenSync) : ResultadoSync
+sealed interface SyncOutcome {
+    data class Completed(val resumen: SyncSummary) : SyncOutcome
 
     /** No hay sesión (nunca inició o el servidor rechazó la renovación). No se reintenta hasta el próximo login. */
-    data object SinSesion : ResultadoSync
+    data object NoSession : SyncOutcome
 
     /** Sin conexión o sin alcanzar el servidor. Se reintenta cuando vuelva la red. */
-    data class ErrorRed(val causa: Throwable) : ResultadoSync
+    data class NetworkFailure(val causa: Throwable) : SyncOutcome
 
     /** El servidor respondió con un error o con algo que la app no entiende. */
-    data class ErrorServidor(val codigo: Int?) : ResultadoSync
+    data class ServerFailure(val codigo: Int?) : SyncOutcome
 }
 
-private class RespuestaInvalidaException : Exception("El servidor respondió con un formato inesperado")
+private class InvalidResponseException : Exception("El servidor respondió con un formato inesperado")
 
 /**
  * Sincronización bidireccional (caso §3.4): baja el catálogo y sube, en lotes, las asistencias y encuestas
@@ -79,20 +79,20 @@ private class RespuestaInvalidaException : Exception("El servidor respondió con
  */
 class SyncEngine(
     private val api: SyncPassApi,
-    private val catalogoDao: CatalogoDao,
-    private val asistenciaDao: AsistenciaDao,
-    private val encuestaDao: EncuestaDao,
+    private val catalogoDao: CatalogDao,
+    private val asistenciaDao: AttendanceDao,
+    private val encuestaDao: SurveyDao,
     private val prefs: SyncPrefs,
     private val subActual: suspend () -> String?,
-    private val reloj: Reloj,
-    private val transaccion: Transaccion = Transaccion.EnLinea,
+    private val reloj: TimeSource,
+    private val transaccion: Transaction = Transaction.InlineTransaction,
 ) {
     private val candado = Mutex()
 
-    suspend fun sincronizar(): ResultadoSync = candado.withLock { ejecutar() }
+    suspend fun sincronizar(): SyncOutcome = candado.withLock { ejecutar() }
 
-    private suspend fun ejecutar(): ResultadoSync {
-        val sub = subActual() ?: return ResultadoSync.SinSesion
+    private suspend fun ejecutar(): SyncOutcome {
+        val sub = subActual() ?: return SyncOutcome.NoSession
         return try {
             val catalogo = bajarCatalogo()
             // Las altas en terreno van ANTES: las asistencias de un asistente nuevo esperan a que se confirme.
@@ -100,27 +100,27 @@ class SyncEngine(
             val asistencias = subirAsistencias(sub)
             val encuestas = subirEncuestas(sub)
             prefs.registrarSincronizacion(reloj.ahoraMillis())
-            ResultadoSync.Completa(ResumenSync(catalogo, asistencias, encuestas, asistentesNuevos))
+            SyncOutcome.Completed(SyncSummary(catalogo, asistencias, encuestas, asistentesNuevos))
         } catch (e: HttpException) {
             if (e.code() == 401) {
                 // Si la sesión sigue ahí, el 401 vino de no poder renovar el token por falta de red.
-                if (subActual() == null) ResultadoSync.SinSesion else ResultadoSync.ErrorRed(e)
+                if (subActual() == null) SyncOutcome.NoSession else SyncOutcome.NetworkFailure(e)
             } else {
-                ResultadoSync.ErrorServidor(e.code())
+                SyncOutcome.ServerFailure(e.code())
             }
         } catch (e: IOException) {
-            ResultadoSync.ErrorRed(e)
-        } catch (e: RespuestaInvalidaException) {
-            ResultadoSync.ErrorServidor(null)
+            SyncOutcome.NetworkFailure(e)
+        } catch (e: InvalidResponseException) {
+            SyncOutcome.ServerFailure(null)
         }
     }
 
     // ------------------------------------------------------------------ catálogo
 
-    private suspend fun bajarCatalogo(): ResumenCatalogo {
+    private suspend fun bajarCatalogo(): CatalogSummary {
         val respuesta = api.catalogo(prefs.ultimoCatalogoEn())
         val datos = respuesta.data
-        if (!respuesta.success || datos == null) throw RespuestaInvalidaException()
+        if (!respuesta.success || datos == null) throw InvalidResponseException()
 
         // Una fila que llegue incompleta se descarta en vez de romper toda la descarga.
         val proyectos = datos.proyectos.orEmpty().mapNotNull { it.aEntidad() }
@@ -137,7 +137,7 @@ class SyncEngine(
             // Lo que falló por un evento o asistente desconocido puede resolverse con el catálogo nuevo.
             asistenciaDao.reintentarPorReferencias()
         }
-        return ResumenCatalogo(proyectos.size, eventos.size, asistentes.size)
+        return CatalogSummary(proyectos.size, eventos.size, asistentes.size)
     }
 
     // ------------------------------------------------------------------ asistentes dados de alta en terreno
@@ -151,15 +151,15 @@ class SyncEngine(
      * una transacción: nunca queda una asistencia apuntando a un asistente que ya no existe. La fila definitiva no
      * lleva el uuid: ya cumplió su función, y repetirlo chocaría con el índice único mientras exista la provisional.
      */
-    private suspend fun subirAsistentesNuevos(): ResumenLote {
+    private suspend fun subirAsistentesNuevos(): BatchSummary {
         var sincronizados = 0
         var fallidos = 0
         val pendientes = catalogoDao.asistentesPendientes()
 
         for (lote in pendientes.chunked(TAMANO_LOTE)) {
-            val respuesta = api.subirAsistentes(SincronizarAsistentesRequest(lote.map(AsistenteEntity::aDto)))
+            val respuesta = api.subirAsistentes(SyncAttendeesRequest(lote.map(AttendeeEntity::aDto)))
             val resultados = respuesta.data?.resultados
-            if (!respuesta.success || resultados == null) throw RespuestaInvalidaException()
+            if (!respuesta.success || resultados == null) throw InvalidResponseException()
 
             for (resultado in resultados) {
                 val provisional = encontrarAsistente(lote, resultado) ?: continue
@@ -178,19 +178,19 @@ class SyncEngine(
                 }
             }
         }
-        return ResumenLote(sincronizados, fallidos, pendientes = pendientes.size - sincronizados - fallidos)
+        return BatchSummary(sincronizados, fallidos, pendientes = pendientes.size - sincronizados - fallidos)
     }
 
-    private suspend fun reemplazarProvisional(provisional: AsistenteEntity, idReal: Long, codigoReal: String) {
+    private suspend fun reemplazarProvisional(provisional: AttendeeEntity, idReal: Long, codigoReal: String) {
         transaccion.ejecutar {
             catalogoDao.upsertAsistentes(
                 listOf(
-                    AsistenteEntity(
+                    AttendeeEntity(
                         id = idReal,
                         codigo = codigoReal,
                         tipo = provisional.tipo,
                         estadoInscripcion = provisional.estadoInscripcion,
-                        estadoSync = EstadoSync.SINCRONIZADO,
+                        estadoSync = SyncStatus.SINCRONIZADO,
                     ),
                 ),
             )
@@ -199,29 +199,29 @@ class SyncEngine(
         }
     }
 
-    private fun encontrarAsistente(lote: List<AsistenteEntity>, resultado: ResultadoAsistenteDto): AsistenteEntity? =
+    private fun encontrarAsistente(lote: List<AttendeeEntity>, resultado: AttendeeResultDto): AttendeeEntity? =
         resultado.uuid?.let { u -> lote.firstOrNull { it.uuid == u } }
             ?: resultado.indice?.let { lote.getOrNull(it) }
 
-    private fun motivoDeAsistente(resultado: ResultadoAsistenteDto): String {
+    private fun motivoDeAsistente(resultado: AttendeeResultDto): String {
         val motivo = resultado.motivo ?: ESTADO_RECHAZADO
         return resultado.detalle?.takeIf { it.isNotBlank() }?.let { "$motivo: $it" } ?: motivo
     }
 
     // ------------------------------------------------------------------ asistencias
 
-    private suspend fun subirAsistencias(sub: String): ResumenLote {
+    private suspend fun subirAsistencias(sub: String): BatchSummary {
         var sincronizados = 0
         var fallidos = 0
         val pendientes = asistenciaDao.pendientes(sub)
 
         for (lote in pendientes.chunked(TAMANO_LOTE)) {
-            val respuesta = api.subirAsistencias(SincronizarAsistenciasRequest(lote.map(AsistenciaEntity::aDto)))
+            val respuesta = api.subirAsistencias(SyncAttendancesRequest(lote.map(AttendanceEntity::aDto)))
             val resultados = respuesta.data?.resultados
-            if (!respuesta.success || resultados == null) throw RespuestaInvalidaException()
+            if (!respuesta.success || resultados == null) throw InvalidResponseException()
 
             for (resultado in resultados) {
-                val registro = encontrar(lote, resultado, AsistenciaEntity::uuid) ?: continue
+                val registro = encontrar(lote, resultado, AttendanceEntity::uuid) ?: continue
                 when (resultado.estado) {
                     ESTADO_ACEPTADO, ESTADO_DUPLICADO -> {
                         asistenciaDao.marcarSincronizada(
@@ -240,23 +240,23 @@ class SyncEngine(
                 }
             }
         }
-        return ResumenLote(sincronizados, fallidos, pendientes = pendientes.size - sincronizados - fallidos)
+        return BatchSummary(sincronizados, fallidos, pendientes = pendientes.size - sincronizados - fallidos)
     }
 
     // ------------------------------------------------------------------ encuestas
 
-    private suspend fun subirEncuestas(sub: String): ResumenLote {
+    private suspend fun subirEncuestas(sub: String): BatchSummary {
         var sincronizados = 0
         var fallidos = 0
         val pendientes = encuestaDao.pendientes(sub)
 
         for (lote in pendientes.chunked(TAMANO_LOTE)) {
-            val respuesta = api.subirEncuestas(SincronizarEncuestasRequest(lote.map(EncuestaEntity::aDto)))
+            val respuesta = api.subirEncuestas(SyncSurveysRequest(lote.map(SurveyEntity::aDto)))
             val resultados = respuesta.data?.resultados
-            if (!respuesta.success || resultados == null) throw RespuestaInvalidaException()
+            if (!respuesta.success || resultados == null) throw InvalidResponseException()
 
             for (resultado in resultados) {
-                val registro = encontrar(lote, resultado, EncuestaEntity::uuid) ?: continue
+                val registro = encontrar(lote, resultado, SurveyEntity::uuid) ?: continue
                 when (resultado.estado) {
                     ESTADO_ACEPTADO, ESTADO_DUPLICADO -> {
                         encuestaDao.marcarSincronizada(registro.uuid, resultado.id)
@@ -273,12 +273,12 @@ class SyncEngine(
                 }
             }
         }
-        return ResumenLote(sincronizados, fallidos, pendientes = pendientes.size - sincronizados - fallidos)
+        return BatchSummary(sincronizados, fallidos, pendientes = pendientes.size - sincronizados - fallidos)
     }
 
     /** Si la asistencia ya está marcada como FALLIDA nunca llegará, y esperar no sirve de nada. */
-    private suspend fun asistenciaAunPuedeLlegar(encuesta: EncuestaEntity): Boolean =
-        asistenciaDao.porUuid(encuesta.asistenciaUuid)?.estadoSync != EstadoSync.FALLIDO
+    private suspend fun asistenciaAunPuedeLlegar(encuesta: SurveyEntity): Boolean =
+        asistenciaDao.porUuid(encuesta.asistenciaUuid)?.estadoSync != SyncStatus.FALLIDO
 
     // ------------------------------------------------------------------ utilidades
 
@@ -286,11 +286,11 @@ class SyncEngine(
      * Une un resultado con el registro que se envió. Primero por uuid, que es lo fiable, y si el resultado
      * no lo trae (venía inválido) por su posición en el lote.
      */
-    private fun <T> encontrar(lote: List<T>, resultado: ResultadoSyncDto, uuid: (T) -> String): T? =
+    private fun <T> encontrar(lote: List<T>, resultado: SyncResultDto, uuid: (T) -> String): T? =
         resultado.uuid?.let { u -> lote.firstOrNull { uuid(it) == u } }
             ?: resultado.indice?.let { lote.getOrNull(it) }
 
-    private fun motivoDe(resultado: ResultadoSyncDto): String {
+    private fun motivoDe(resultado: SyncResultDto): String {
         val motivo = resultado.motivo ?: ESTADO_RECHAZADO
         return resultado.detalle?.takeIf { it.isNotBlank() }?.let { "$motivo: $it" } ?: motivo
     }
