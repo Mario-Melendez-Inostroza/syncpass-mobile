@@ -55,5 +55,11 @@ class CodigoQrTest {
         assertThrows(IllegalArgumentException::class.java) { CodigoQr.generarAsistente(-3) }
     }
 
+    @Test
+    fun `acepta ceros a la izquierda y hasta 18 cifras`() {
+        assertEquals(7L, CodigoQr.leerAsistente("ASISTENTE_007"))
+        assertEquals(999999999999999999L, CodigoQr.leerAsistente("ASISTENTE_" + "9".repeat(18)))
+    }
+
     private fun assertNull(valor: Any?, mensaje: String) = org.junit.Assert.assertNull(mensaje, valor)
 }
