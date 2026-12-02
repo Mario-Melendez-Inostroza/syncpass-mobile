@@ -10,11 +10,11 @@ La IA no recuerda conversaciones anteriores, así que el contexto vive en archiv
 | Archivo | Para qué sirve |
 |---|---|
 | `AGENTS.md` / `CLAUDE.md` (raíz) | Qué es el proyecto, comandos, estructura y convenciones. Es lo primero que lee |
-| `docs/ia/CONTEXTO.md` | Resumen del caso: problema, roles, datos, metas y restricciones |
-| `docs/ia/REGLAS.md` | Instrucciones y **restricciones** que la IA debe respetar |
-| `docs/ia/ROADMAP.md` | Fases del proyecto, qué está hecho y qué falta |
-| `docs/ia/DECISIONES.md` | Decisiones de diseño con su porqué, para no reabrirlas |
-| `docs/ia/PROMPTS.md` | Plantillas de instrucciones que usamos por tipo de tarea |
+| `docs/CONTEXTO.md` | Resumen del caso: problema, roles, datos, metas y restricciones |
+| `docs/REGLAS.md` | Instrucciones y **restricciones** que la IA debe respetar |
+| `docs/ROADMAP.md` | Fases del proyecto, qué está hecho y qué falta |
+| `docs/DECISIONES.md` | Decisiones de diseño con su porqué, para no reabrirlas |
+| `docs/PROMPTS.md` | Plantillas de instrucciones que usamos por tipo de tarea |
 
 ## 2. Ciclo de cada tarea
 
