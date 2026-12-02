@@ -8,7 +8,7 @@ terminado**. Cuanto más concreto el criterio, menos idas y vueltas.
 ```
 Contexto:     [dónde encaja; qué archivos o pantallas toca; qué requisito del caso cubre]
 Objetivo:     [qué debe poder hacer el usuario]
-Restricciones: [no tocar X; respetar docs/ia/REGLAS.md; sin datos personales]
+Restricciones: [no tocar X; respetar docs/REGLAS.md; sin datos personales]
 Terminado cuando: [comportamiento observable + pruebas + comando de verificación en verde]
 Antes de escribir código: propón un plan y espera mi aprobación.
 ```
@@ -43,13 +43,6 @@ No reescribas código en esta pasada: solo informa.
 ```
 Necesito desplegar [cambio]. Explica los pasos y qué permisos hacen falta; las acciones de IAM, red y claves las ejecuto yo.
 Después ayuda a comprobar el resultado con una prueba real (curl o navegador).
-```
-
-## Explicar para la defensa
-
-```
-Explica [módulo o flujo] como lo haría alguien que debe defenderlo oralmente: qué problema resuelve, cómo funciona
-paso a paso, qué alternativas se descartaron y por qué. Usa el código real, no genérico.
 ```
 
 ## Ejemplo real: corrección de un requisito
