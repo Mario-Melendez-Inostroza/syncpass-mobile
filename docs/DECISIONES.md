@@ -20,3 +20,9 @@ nueva fila indicando cuál reemplaza.
 | D13 | Web con rutas por `#` y sesión en `sessionStorage` | Sirve en hosting estático sin reglas; la sesión muere al cerrar la pestaña |
 | D14 | Mantenedores de la app **requieren conexión** | Son tareas de oficina del coordinador; el registro en terreno sigue siendo offline |
 | D15 | Identidad visual azul de la marca, **claro por defecto** y modo oscuro opcional | Coherencia con la web y buena legibilidad en terreno |
+| D16 | **Inyección de dependencias manual** (`AppContainer`) en vez de Hilt | La app es chica; una clase de ensamblado se lee de una vez y no agrega un procesador de anotaciones. Difiere de la guía del profesor |
+| D17 | **Sin capa `domain`** (casos de uso): las reglas viven en los Repository y en `SyncEngine` | No hay reglas que justifiquen una capa más; MVVM exige solo View → ViewModel → Repository |
+| D18 | Los **DTO de red no se transforman** a modelos propios: se usan tal cual en la capa de datos | El contrato es pequeño y se prueba con el JSON exacto; mapear duplicaría clases sin ganar nada. El ADT (resultados `sealed`) es parcial: solo en marcación y encuesta |
+| D19 | **Datasource Local y Remote por delegación** (`class X(dao: XDao) : XDao by dao`) | La rúbrica nombra la capa; el proyecto de referencia no la tiene. Se agregó sin lógica propia para no inflar el código |
+| D20 | **ViewModels solo conocen Repository** (ningún DAO, API, `SyncEngine` ni `SyncScheduler`) | Regla de la rúbrica; comprobada con `grep` |
+| D21 | El **puerto 8080 de la EC2 queda abierto** y el Gateway llega por HTTP (sin VPC Link) | Se mantiene la arquitectura del proyecto del profesor; riesgo aceptado y documentado en `AUDITORIA_GENERAL.md` §9 ter. Mejora futura: VPC Link |

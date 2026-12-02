@@ -1,14 +1,14 @@
 package com.android.syncpass.data.repository
 
-import com.android.syncpass.core.network.MiCuentaApi
 import com.android.syncpass.core.network.MiPerfilDto
 import com.android.syncpass.core.network.TallerDto
+import com.android.syncpass.data.remote.MiCuentaRemoteDataSource
 
 /**
  * La cuenta del asistente en el servidor: su perfil, los talleres y sus inscripciones. Necesita conexión.
  * Los fallos de red o del servidor se propagan como excepción; el ViewModel los traduce con ApiErrors.
  */
-class MiCuentaRepository(private val api: MiCuentaApi) {
+class MiCuentaRepository(private val api: MiCuentaRemoteDataSource) {
 
     suspend fun perfil(): MiPerfilDto? = api.perfil().data
 

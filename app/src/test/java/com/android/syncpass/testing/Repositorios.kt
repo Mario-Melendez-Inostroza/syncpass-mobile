@@ -1,5 +1,8 @@
 package com.android.syncpass.testing
 
+import com.android.syncpass.data.local.EncuestaLocalDataSource
+import com.android.syncpass.data.local.AsistenciaLocalDataSource
+import com.android.syncpass.data.local.CatalogoLocalDataSource
 import com.android.syncpass.core.network.SyncPassApi
 import com.android.syncpass.data.local.AsistenciaDao
 import com.android.syncpass.data.local.CatalogoDao
@@ -23,7 +26,7 @@ class PlanificadorFalso : SyncScheduler {
 
 /** El repositorio de catálogo sobre los DAO falsos. */
 fun catalogoRepositoryDePrueba(catalogo: CatalogoDao, asistencias: AsistenciaDao) =
-    CatalogoRepository(catalogo, asistencias)
+    CatalogoRepository(CatalogoLocalDataSource(catalogo), AsistenciaLocalDataSource(asistencias))
 
 /** El repositorio de sincronización armado con fakes: sin red, sin Room y sin WorkManager. */
 fun sincronizacionDePrueba(
@@ -39,7 +42,7 @@ fun sincronizacionDePrueba(
         estado = SyncEstado(asistencias, encuestas, prefs),
         motor = SyncEngine(api, catalogo, asistencias, encuestas, prefs, { sub }, RelojFijo()),
         scheduler = planificador,
-        asistenciaDao = asistencias,
-        encuestaDao = encuestas,
+        asistenciaDao = AsistenciaLocalDataSource(asistencias),
+        encuestaDao = EncuestaLocalDataSource(encuestas),
     )
 }

@@ -1,8 +1,8 @@
 package com.android.syncpass.data.repository
 
-import com.android.syncpass.data.local.AsistenciaDao
+import com.android.syncpass.data.local.AsistenciaLocalDataSource
 import com.android.syncpass.data.local.AsistenciaEntity
-import com.android.syncpass.data.local.EncuestaDao
+import com.android.syncpass.data.local.EncuestaLocalDataSource
 import com.android.syncpass.data.local.EncuestaEntity
 import com.android.syncpass.sync.ResultadoSync
 import com.android.syncpass.sync.ResumenPendientes
@@ -19,8 +19,8 @@ class SincronizacionRepository(
     private val estado: SyncEstado,
     private val motor: SyncEngine,
     private val scheduler: SyncScheduler,
-    private val asistenciaDao: AsistenciaDao,
-    private val encuestaDao: EncuestaDao,
+    private val asistenciaDao: AsistenciaLocalDataSource,
+    private val encuestaDao: EncuestaLocalDataSource,
 ) {
     fun observarResumen(sub: String): Flow<ResumenPendientes> = estado.observar(sub)
 

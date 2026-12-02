@@ -24,9 +24,6 @@ Leyenda: ✅ hecho y verificado con pruebas · 🟡 hecho, falta probar en dispo
 
 - ⬜ Probar en teléfono real: asistente, mantenedores, ícono, migración de Room v1 → v2 y apariencia.
 - ⬜ Medir las metas del caso (tiempo de registro, tasa de respuesta); hoy son objetivos.
-- ⬜ Horas de participación por estudiante y lista de quién asistió a cada evento (hoy solo conteos).
-- ⬜ Recuperar contraseña desde la web.
-- ⬜ Quórum mínimo visible en la app.
-- ⬜ Validar `aud` y `token_use` del token en el backend (hoy un *id token* también se acepta).
-- ⬜ Cerrar `/api/auth/registro` (crearía cuentas MONITOR sin control).
+- ⬜ Horas de participación por estudiante (la lista de quién asistió ya está en la web; las horas necesitan decidir el modelo de datos).
+- ✅ Hechos el 1-dic: recuperar contraseña (web), quórum mínimo visible en la app, validación de `token_use` y `client_id` en el backend, `/api/auth/registro` solo para coordinador, capa Datasource.
 - ⬜ Propagar borrados del catálogo a los teléfonos ya sincronizados.

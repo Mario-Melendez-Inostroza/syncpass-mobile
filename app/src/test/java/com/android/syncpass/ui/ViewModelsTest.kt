@@ -1,5 +1,9 @@
 package com.android.syncpass.ui
 
+import com.android.syncpass.data.local.AsistenciaLocalDataSource
+import com.android.syncpass.data.local.CatalogoLocalDataSource
+import com.android.syncpass.data.local.EncuestaLocalDataSource
+import com.android.syncpass.data.remote.SyncRemoteDataSource
 import com.android.syncpass.core.Coordenadas
 import com.android.syncpass.core.UbicacionProvider
 import com.android.syncpass.core.auth.AuthRepository
@@ -91,7 +95,7 @@ class ViewModelsTest {
     private fun marcarVm(): MarcarViewModel = MarcarViewModel(
         eventoId = 1,
         sub = sub,
-        registro = RegistroRepository(catalogo, asistencias, FakeEncuestaDao(), reloj, UuidSecuencial()),
+        registro = RegistroRepository(CatalogoLocalDataSource(catalogo), AsistenciaLocalDataSource(asistencias), EncuestaLocalDataSource(FakeEncuestaDao()), reloj, UuidSecuencial()),
         catalogo = catalogoRepositoryDePrueba(catalogo, asistencias),
         ubicacion = UbicacionRepository(ubicacion),
         sincronizacion = sincronizacionDePrueba(catalogo, asistencias, scheduler),
@@ -217,7 +221,7 @@ class ViewModelsTest {
         val vm = MarcarViewModel(
             eventoId = 1,
             sub = sub,
-            registro = RegistroRepository(catalogo, asistencias, FakeEncuestaDao(), reloj, UuidSecuencial()),
+            registro = RegistroRepository(CatalogoLocalDataSource(catalogo), AsistenciaLocalDataSource(asistencias), EncuestaLocalDataSource(FakeEncuestaDao()), reloj, UuidSecuencial()),
             catalogo = catalogoRepositoryDePrueba(catalogo, asistencias),
             ubicacion = UbicacionRepository(object : UbicacionProvider {
                 override suspend fun actual() = gps.await()
@@ -243,7 +247,7 @@ class ViewModelsTest {
         val vm = MarcarViewModel(
             eventoId = 1,
             sub = sub,
-            registro = RegistroRepository(catalogo, asistencias, FakeEncuestaDao(), reloj, UuidSecuencial()),
+            registro = RegistroRepository(CatalogoLocalDataSource(catalogo), AsistenciaLocalDataSource(asistencias), EncuestaLocalDataSource(FakeEncuestaDao()), reloj, UuidSecuencial()),
             catalogo = catalogoRepositoryDePrueba(catalogo, asistencias),
             ubicacion = UbicacionRepository(object : UbicacionProvider {
                 override suspend fun actual() = gps.await()
@@ -399,7 +403,7 @@ class ViewModelsTest {
             alResumen = { ApiResponse(true, ResumenEventoDto(eventoId = it, nombre = "Taller", totalMarcados = 18, validas = 16)) }
         }
 
-        val vm = ResumenViewModel(12, ResumenRepository(api))
+        val vm = ResumenViewModel(12, ResumenRepository(SyncRemoteDataSource(api)))
 
         assertFalse(vm.ui.value.cargando)
         assertEquals(18L, vm.ui.value.resumen?.totalMarcados)
@@ -412,7 +416,7 @@ class ViewModelsTest {
             alResumen = { throw HttpException(Response.error<Any>(403, "".toResponseBody())) }
         }
 
-        val vm = ResumenViewModel(12, ResumenRepository(api))
+        val vm = ResumenViewModel(12, ResumenRepository(SyncRemoteDataSource(api)))
 
         assertNull(vm.ui.value.resumen)
         assertTrue(vm.ui.value.error!!.contains("COORDINADOR"))
@@ -421,7 +425,7 @@ class ViewModelsTest {
     @Test
     fun `sin conexion el quorum avisa y se puede reintentar`() {
         val api = FakeSyncApi().apply { alResumen = { throw IOException("sin red") } }
-        val vm = ResumenViewModel(12, ResumenRepository(api))
+        val vm = ResumenViewModel(12, ResumenRepository(SyncRemoteDataSource(api)))
         assertTrue(vm.ui.value.error!!.contains("Sin conexión"))
 
         api.alResumen = { ApiResponse(true, ResumenEventoDto(eventoId = it, totalMarcados = 3)) }

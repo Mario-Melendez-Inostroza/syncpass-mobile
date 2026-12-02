@@ -1,6 +1,7 @@
 package com.android.syncpass.core
 
 import android.content.Context
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,7 +15,7 @@ class TemaPrefs(contexto: Context) {
     val oscuro: StateFlow<Boolean> = _oscuro.asStateFlow()
 
     fun cambiar(oscuro: Boolean) {
-        prefs.edit().putBoolean(CLAVE_OSCURO, oscuro).apply()
+        prefs.edit { putBoolean(CLAVE_OSCURO, oscuro) }
         _oscuro.value = oscuro
     }
 

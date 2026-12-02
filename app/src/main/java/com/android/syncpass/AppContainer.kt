@@ -24,6 +24,12 @@ import com.android.syncpass.data.repository.SincronizacionRepository
 import com.android.syncpass.data.repository.UbicacionRepository
 import com.android.syncpass.data.RoomTransaccion
 import com.android.syncpass.data.local.AppDatabase
+import com.android.syncpass.data.local.AsistenciaLocalDataSource
+import com.android.syncpass.data.local.CatalogoLocalDataSource
+import com.android.syncpass.data.local.EncuestaLocalDataSource
+import com.android.syncpass.data.remote.GestionRemoteDataSource
+import com.android.syncpass.data.remote.MiCuentaRemoteDataSource
+import com.android.syncpass.data.remote.SyncRemoteDataSource
 import com.android.syncpass.sync.DataStoreSyncPrefs
 import com.android.syncpass.sync.SyncEngine
 import com.android.syncpass.sync.SyncEstado
@@ -61,9 +67,9 @@ class AppContainer(contexto: Context) {
 
     val registroRepository: RegistroRepository by lazy {
         RegistroRepository(
-            catalogoDao = baseDeDatos.catalogoDao(),
-            asistenciaDao = baseDeDatos.asistenciaDao(),
-            encuestaDao = baseDeDatos.encuestaDao(),
+            catalogoDao = CatalogoLocalDataSource(baseDeDatos.catalogoDao()),
+            asistenciaDao = AsistenciaLocalDataSource(baseDeDatos.asistenciaDao()),
+            encuestaDao = EncuestaLocalDataSource(baseDeDatos.encuestaDao()),
             reloj = Reloj.Sistema,
             uuid = GeneradorUuid.Aleatorio,
             transaccion = RoomTransaccion(baseDeDatos),
@@ -77,7 +83,10 @@ class AppContainer(contexto: Context) {
     // Capa Repository: es lo único que los ViewModels conocen. Los DAO (Local) y las APIs de Retrofit (Remote)
     // quedan detrás de estos repositorios.
     val catalogoRepository: CatalogoRepository by lazy {
-        CatalogoRepository(baseDeDatos.catalogoDao(), baseDeDatos.asistenciaDao())
+        CatalogoRepository(
+            CatalogoLocalDataSource(baseDeDatos.catalogoDao()),
+            AsistenciaLocalDataSource(baseDeDatos.asistenciaDao()),
+        )
     }
 
     val sincronizacionRepository: SincronizacionRepository by lazy {
@@ -85,18 +94,18 @@ class AppContainer(contexto: Context) {
             estado = syncEstado,
             motor = syncEngine,
             scheduler = syncScheduler,
-            asistenciaDao = baseDeDatos.asistenciaDao(),
-            encuestaDao = baseDeDatos.encuestaDao(),
+            asistenciaDao = AsistenciaLocalDataSource(baseDeDatos.asistenciaDao()),
+            encuestaDao = EncuestaLocalDataSource(baseDeDatos.encuestaDao()),
         )
     }
 
     val ubicacionRepository: UbicacionRepository by lazy { UbicacionRepository(ubicacion) }
 
-    val miCuentaRepository: MiCuentaRepository by lazy { MiCuentaRepository(red.miCuentaApi) }
+    val miCuentaRepository: MiCuentaRepository by lazy { MiCuentaRepository(MiCuentaRemoteDataSource(red.miCuentaApi)) }
 
-    val resumenRepository: ResumenRepository by lazy { ResumenRepository(red.syncPassApi) }
+    val resumenRepository: ResumenRepository by lazy { ResumenRepository(SyncRemoteDataSource(red.syncPassApi)) }
 
-    val gestionRepository: GestionRepository by lazy { GestionRepository(red.syncPassApi, red.gestionApi) }
+    val gestionRepository: GestionRepository by lazy { GestionRepository(SyncRemoteDataSource(red.syncPassApi), GestionRemoteDataSource(red.gestionApi)) }
 
     val syncEngine: SyncEngine by lazy {
         SyncEngine(

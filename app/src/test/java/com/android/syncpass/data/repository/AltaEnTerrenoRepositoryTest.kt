@@ -1,5 +1,8 @@
 package com.android.syncpass.data.repository
 
+import com.android.syncpass.data.local.AsistenciaLocalDataSource
+import com.android.syncpass.data.local.CatalogoLocalDataSource
+import com.android.syncpass.data.local.EncuestaLocalDataSource
 import com.android.syncpass.core.Coordenadas
 import com.android.syncpass.data.local.AsistenciaEntity
 import com.android.syncpass.data.local.AsistenteEntity
@@ -36,7 +39,7 @@ class AltaEnTerrenoRepositoryTest {
         }
         asistencias = FakeAsistenciaDao()
         reloj = RelojFijo()
-        repo = RegistroRepository(catalogo, asistencias, FakeEncuestaDao(), reloj, UuidSecuencial())
+        repo = RegistroRepository(CatalogoLocalDataSource(catalogo), AsistenciaLocalDataSource(asistencias), EncuestaLocalDataSource(FakeEncuestaDao()), reloj, UuidSecuencial())
     }
 
     private fun altaYMarcar(tipo: String = "VECINO", coordenadas: Coordenadas? = null, evento: Long = 1) =
@@ -70,7 +73,7 @@ class AltaEnTerrenoRepositoryTest {
         val real = object : com.android.syncpass.core.GeneradorUuid {
             override fun nuevo() = "9f1c7e62-aaaa-4bbb-8ccc-0123456789ab"
         }
-        val otro = RegistroRepository(catalogo, asistencias, FakeEncuestaDao(), reloj, real)
+        val otro = RegistroRepository(CatalogoLocalDataSource(catalogo), AsistenciaLocalDataSource(asistencias), EncuestaLocalDataSource(FakeEncuestaDao()), reloj, real)
 
         runBlocking { otro.altaYMarcar(1, "VECINO", sub, null) }
 
@@ -135,7 +138,7 @@ class AltaEnTerrenoRepositoryTest {
         // Una marcación previa de OTRO asistente en el mismo evento no estorba; forzamos el fallo con un uuid repetido.
         asistencias.filas["uuid-2"] = AsistenciaEntity("uuid-2", 1, 340, 1L, null, null, sub)
         val atomico = RegistroRepository(
-            catalogo, asistencias, FakeEncuestaDao(), reloj, UuidSecuencial(),
+            CatalogoLocalDataSource(catalogo), AsistenciaLocalDataSource(asistencias), EncuestaLocalDataSource(FakeEncuestaDao()), reloj, UuidSecuencial(),
             TransaccionConReversion(catalogo, asistencias),
         )
 

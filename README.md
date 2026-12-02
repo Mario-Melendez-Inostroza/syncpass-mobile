@@ -89,24 +89,6 @@ responsables de lo que se entrega y de poder explicarlo.
 las detectan; se compara el contrato entre la app y el backend; se prueba el flujo real contra el API Gateway desplegado; y antes
 de publicar un repositorio se revisa que no haya secretos ni datos reales.
 
-## Mockup: las pantallas de la app
-
-```
- ┌──────────── Ingreso ────────────┐   ┌──────── Eventos ────────┐   ┌──────── Evento ─────────┐
- │        [logo SyncPass]          │   │ Alfabetización digital  │   │ Taller de correo        │
- │  Correo      [______________]   │   │  ▸ Taller de correo     │   │ 05/11 15:00 · Sede 1    │
- │  Contraseña  [______________]   │   │  ▸ Seguridad en línea   │   │ [ Escanear QR       ]   │
- │  [      Iniciar sesión      ]   │   │                         │   │ [ Elegir de la lista ]  │
- │  Soy asistente · Crear cuenta   │   │ Eventos | Sync | Perfil │   │ [ Ver quórum (coord.) ] │
- └─────────────────────────────────┘   └─────────────────────────┘   └─────────────────────────┘
-
- ┌──── Encuesta ─────┐  ┌──── Gestión (coordinador) ────┐  ┌──── Portal del asistente ────┐
- │ Satisfacción ★★★★☆ │  │ [ Proyectos ]                 │  │ Talleres · cupos disponibles │
- │ Utilidad     ★★★★★ │  │ [ Eventos (talleres) ]        │  │ [ Inscribirme ]              │
- │ [ Enviar ]        │  │ [ Asistentes ]                │  │ Mi credencial: [ QR grande ] │
- └───────────────────┘  └───────────────────────────────┘  └──────────────────────────────┘
-```
-
 ## Mantenedores (CRUD) de la app
 
 El coordinador tiene la pestaña **Gestión** con tres mantenedores completos: **crear, editar, eliminar y listar**,
@@ -135,6 +117,7 @@ Además, el **asistente** tiene su propio flujo de inscripción (inscribirse y c
 | **View** | Dibuja el estado y avisa los toques. No toma decisiones | `ui/**/…Screen.kt` |
 | **ViewModel** | Guarda el estado de la pantalla (`StateFlow`, un `…UiState` por pantalla), ejecuta las acciones, sobrevive a girar la pantalla. **Solo conoce repositorios**: nunca un DAO ni una API de Retrofit | `ui/**/…ViewModel.kt`, `ui/**/…UiState.kt` |
 | **Repository** | Único punto de acceso a los datos. Decide si algo sale de Room (Local) o del servidor (Remote). `RegistroRepository` (reglas de marcación), `CatalogoRepository`, `SincronizacionRepository`, `UbicacionRepository`, `MiCuentaRepository`, `ResumenRepository`, `GestionRepository` y `AuthRepository` | `data/repository/`, `core/auth/` |
+| **Datasource** | Envuelven cada DAO (Local) y cada API de Retrofit (Remote); los Repository dependen de ellos | `data/local/LocalDataSources.kt`, `data/remote/RemoteDataSources.kt` |
 | **Local / Remote** | Room: entidades y DAO. Retrofit: interfaces de la API y DTO. Más `SyncEngine` (sincronización) | `data/local/`, `core/network/`, `sync/` |
 
 La capa de red separa también **interfaz → implementación**: `GestionApi`, `SyncPassApi`… son interfaces y Retrofit
@@ -327,7 +310,7 @@ resto. Los nombres de campo se comprobaron mecánicamente contra los DTO del bac
 
 ## Pruebas
 
-153 pruebas unitarias, 0 fallos. Cubren, sin emulador:
+198 pruebas unitarias, 0 fallos (más 3 instrumentadas de migración de Room en emulador). Cobertura de la lógica 82 % de líneas (`jacocoLogicaReport`); la cobertura completa con Compose es 28,3 %. Cubren, sin emulador:
 
 - **Autenticación** (`AuthFlowTest`): login, errores del backend, rol inválido, y los cinco escenarios de renovación
   de token contra un servidor simulado (renueva y repite, sesión terminada, sin red, error 500, sin bucle).
@@ -355,8 +338,7 @@ marcación visible en el panel web (clasificada "fuera del radio", lo que confir
 
 - Las pantallas de **Gestión** (los tres mantenedores): compilan y tienen pruebas unitarias de su lógica, pero no se han abierto en un teléfono.
 - La **alta en terreno** ("Agregar persona sin inscripción") y su reemplazo por el id real: solo hay pruebas unitarias.
-- La **migración de Room v1 → v2**: `MigracionRoomTest` está escrita y compila, pero es instrumentada y necesita un
-  teléfono o emulador conectado (`./gradlew :app:connectedDebugAndroidTest`); no se ha ejecutado.
+- La **migración de Room**: las 3 pruebas instrumentadas pasaron en emulador el 1-dic; falta verla en un teléfono con datos reales.
 - La **cámara y la lectura real del QR** (CameraX + ML Kit) y su permiso.
 - **Android Keystore** (en la JVM se sustituye por un doble).
 - **La apariencia**: diseño, modo oscuro, tamaños en pantallas pequeñas.
