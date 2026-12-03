@@ -132,7 +132,7 @@ participa en **dos momentos distintos**:
 
 **Qué responde este nivel:** cómo está organizada por dentro la app Android. Sigue **MVVM estricto**: la pantalla solo dibuja y avisa
 eventos; el ViewModel guarda el estado y **solo conoce repositorios**; los repositorios son el único punto de acceso a los datos, ya
-sean locales (Room) o remotos (Retrofit).
+sean locales (Room) o remotos (Retrofit), y llegan a ellos a través de un **Datasource** (la excepción es la autenticación).
 
 ```mermaid
 flowchart TB
@@ -155,6 +155,11 @@ flowchart TB
         r6["SummaryRepository"]
         r7["ManagementRepository"]
         r8["AuthRepository<br/><i>login, refresh, sesión</i>"]
+    end
+
+    subgraph datasource["Datasource · data/local y data/remote"]
+        lds["<b>Local Datasource</b><br/>CatalogLocalDataSource<br/>AttendanceLocalDataSource<br/>SurveyLocalDataSource"]
+        rds["<b>Remote Datasource</b><br/>SyncRemoteDataSource<br/>ManagementRemoteDataSource<br/>MyAccountRemoteDataSource"]
     end
 
     subgraph local["Local"]
@@ -187,15 +192,17 @@ flowchart TB
     screens -- "eventos del usuario /<br/>observa UiState" --> vms
     vms --> r1 & r2 & r3 & r4 & r5 & r6 & r7 & r8
 
-    r1 --> room
-    r2 --> room
-    r3 --> room
+    r1 --> lds
+    r2 --> lds
+    r3 --> lds
     r3 --> engine
     r4 --> gps
-    r5 --> apis
-    r6 --> apis
-    r7 --> apis
-    r8 --> apis
+    r5 --> rds
+    r6 --> rds
+    r7 --> rds
+    lds --> room
+    rds --> apis
+    r8 -- "autenticación,<br/>sin Datasource" --> apis
     r8 --> ds
 
     engine --> room
@@ -218,8 +225,8 @@ flowchart TB
 |---|---|---|---|
 | **View** | `ui/**/*Screen.kt`, `ui/components/`, `ui/Navigation.kt` | Dibujar el estado y avisar los toques | No toma decisiones; no conoce repositorios ni DAOs |
 | **ViewModel** | `ui/**/*ViewModel.kt` y `*UiState.kt` | Guardar el estado de la pantalla (`StateFlow`) y ejecutar las acciones; sobrevive a girar la pantalla | **Solo conoce repositorios** (comprobado: ningún ViewModel importa un DAO, una API de Retrofit, `SyncEngine` ni `SyncScheduler`) |
-| **Repository** | `data/repository/` (7) y `core/auth/AuthRepository.kt` | Único punto de acceso a los datos; decide si algo sale de Room o del servidor | Los ViewModels no saben de dónde vienen los datos; los repositorios dependen de **Datasource**, no de un DAO ni de Retrofit |
-| **Datasource** | `data/local/LocalDataSources.kt` y `data/remote/RemoteDataSources.kt` | Envuelven cada DAO de Room (Local) y cada API de Retrofit (Remote) y exponen sus mismas operaciones | Es lo único que el Repository usa para tocar Room o la red |
+| **Repository** | `data/repository/` (7) y `core/auth/AuthRepository.kt` | Único punto de acceso a los datos; decide si algo sale de Room o del servidor | Los ViewModels no saben de dónde vienen los datos; los repositorios de datos dependen de **Datasource**, no de un DAO ni de Retrofit; `AuthRepository` usa `AuthApi`, `SessionApi` y `TokenStorage` directamente |
+| **Datasource** | `data/local/LocalDataSources.kt` y `data/remote/RemoteDataSources.kt` | Envuelven los DAO de Room (Local) y las APIs de datos de Retrofit (Remote) y exponen sus mismas operaciones | Es lo que usan los repositorios de datos para tocar Room o la red; la autenticación no pasa por aquí |
 | **Local** | `data/local/` (Room), DataStore | Persistencia en el teléfono: catálogo, asistencias y encuestas pendientes (Room); tokens cifrados (DataStore + Keystore); preferencias de sincronización y de tema | Todo registro de terreno se guarda aquí **primero** |
 | **Remote** | `core/network/` | Retrofit, DTO e interceptores; renovación automática del token | La cabecera `Authorization` la pone el interceptor, nunca el código de las pantallas |
 | **Sync** | `sync/` | Enviar lo pendiente por lotes y descargar el catálogo; reintentar con WorkManager | Un `uuid` generado en el teléfono hace cada envío idempotente |
@@ -304,6 +311,7 @@ Estos dos diagramas están escritos en Mermaid (GitHub los dibuja); no se export
   token de Cognito no trae `aud`; su equivalente es `client_id`, que solo se comprueba si está configurado.
 - **Capa `Datasource`:** agregada el 1-dic (la rúbrica la nombra; el proyecto de referencia del profesor no la tiene). Son envoltorios finos
   por delegación (`class CatalogLocalDataSource(dao: CatalogDao) : CatalogDao by dao`): no agregan lógica. `SyncEngine` y `SyncState`
-  (capa de sincronización, no de pantallas) siguen usando los DAO directamente.
+  (capa de sincronización, no de pantallas) siguen usando los DAO directamente, `SyncEngine` también `SyncPassApi`, y `AuthRepository` usa
+  `AuthApi` y `SessionApi` sin Datasource.
 - **Equivalencia de perfiles** con la rúbrica (Estudiante, Docente, Voluntario): ver C1; el perfil «Administrador» no existe.
 - Los diagramas describen lo implementado hoy; si cambia la arquitectura, se actualizan en el mismo commit.
