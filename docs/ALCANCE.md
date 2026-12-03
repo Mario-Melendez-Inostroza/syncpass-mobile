@@ -74,8 +74,8 @@ Cada rol se decide por el grupo del token (`cognito:groups`) y el servidor respo
 | **RNF-06** | Privacidad | **Sin datos personales reales** (caso §5.1) | Asistentes con código sintético y tipo; datos de prueba ficticios; el CSV no identifica a nadie | Revisión |
 | **RNF-07** | Compatibilidad | Android **8.0 (API 26) o superior** | `minSdk = 26`, `targetSdk = 37` | Compila; probado en Android API 37 (emulador) |
 | **RNF-08** | Usabilidad | Botones grandes (56 dp principales, ≥ 48 dp táctiles), una mano, español simple, **modo claro y oscuro** | Tema Material 3 propio; componentes comunes | E (claro); modo oscuro y teléfono sin verificar |
-| **RNF-09** | Mantenibilidad | **MVVM estricto**: la pantalla solo dibuja y el ViewModel solo conoce repositorios | 8 repositorios; ningún ViewModel importa DAO ni Retrofit | `grep` de imports · 199 pruebas |
-| **RNF-10** | Calidad | Cobertura mínima de **30 %** verificable | JaCoCo: **82 %** de líneas en la lógica; 28 % contando también las pantallas de Compose | Reporte JaCoCo |
+| **RNF-09** | Mantenibilidad | **MVVM estricto**: la pantalla solo dibuja y el ViewModel solo conoce repositorios | 8 repositorios; ningún ViewModel importa DAO ni Retrofit | `grep` de imports · 213 pruebas |
+| **RNF-10** | Calidad | Cobertura mínima de **30 %** verificable | JaCoCo: **83 %** de líneas en la lógica; en el reporte completo (con Compose y código generado), 55 % de líneas y 38 % de instrucciones y ramas | Reporte JaCoCo |
 | **RNF-11** | Evolución | Cambios de esquema sin perder datos | Migraciones de Room y esquemas exportados; no se usa `fallbackToDestructiveMigration`; Flyway en el servidor | 3 pruebas instrumentadas ejecutadas en emulador (2-dic-2026) |
 | **RNF-12** | Portabilidad | La URL de la API no está escrita en el código | `.env` → `BuildConfig` → `AppConfig` | Verificado |
 

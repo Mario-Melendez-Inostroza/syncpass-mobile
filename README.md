@@ -312,10 +312,11 @@ resto. Los nombres de campo se comprobaron mecánicamente contra los DTO del bac
 
 ## Pruebas
 
-199 pruebas unitarias, 0 fallos (más 3 instrumentadas de migración de Room en emulador). Cobertura de la lógica 82 % de líneas (`jacocoLogicaReport`); la cobertura completa con Compose es 28,4 %. Cubren, sin emulador:
+213 pruebas unitarias, 0 fallos (más 3 instrumentadas de migración de Room en emulador). Cobertura de la lógica 83 % de líneas (`jacocoLogicaReport`). El reporte completo, que incluye Compose y el código que genera Room, da 54,9 % de líneas, 38,0 % de instrucciones y 38,5 % de ramas. Cubren, sin emulador:
 
 - **Autenticación** (`AuthFlowTest`): login, errores del backend, rol inválido, y los cinco escenarios de renovación
   de token contra un servidor simulado (renueva y repite, sesión terminada, sin red, error 500, sin bucle).
+- **Base local** (`AppDatabaseTest`, `DatabaseUpgradeTest`, 14 casos): las consultas SQL de los DAO contra una base Room real en la JVM (Robolectric) y la actualización de una instalación v1.
 - **Contrato** (`SyncApiContractTest`): el JSON exacto que la app envía y recibe.
 - **Sincronización** (`SyncEngineTest`, 30 casos): idempotencia, lotes parciales, cortes de red a mitad, orden
   asistencias→encuestas, usuario con sesión, reapertura de fallidos tras un catálogo nuevo.
