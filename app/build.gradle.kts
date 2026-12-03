@@ -146,6 +146,7 @@ dependencies {
 
     // --- Pruebas ---
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric) // Room real en la JVM, sin emulador
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
     androidTestImplementation(platform(libs.androidx.compose.bom))
@@ -174,6 +175,14 @@ dependencies {
 //       - la Activity y la Application, que necesitan un dispositivo.
 //     Todo lo demás (ViewModels, repositorios, sincronización, red, autenticación, QR) SÍ cuenta.
 // ---------------------------------------------------------------------------------------------------------------------
+// Robolectric carga las clases de la app con su propio cargador: sin esto JaCoCo no cuenta lo que ejecutan esas pruebas.
+tasks.withType<Test>().configureEach {
+    extensions.configure(JacocoTaskExtension::class) {
+        isIncludeNoLocationClasses = true
+        excludes = listOf("jdk.internal.*")
+    }
+}
+
 tasks.register<JacocoReport>("jacocoLogicaReport") {
     group = "verification"
     description = "Cobertura de la lógica (ViewModels, repositorios, sync, red, auth), sin Compose ni código generado."
