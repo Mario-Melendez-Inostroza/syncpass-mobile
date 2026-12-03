@@ -296,7 +296,10 @@ Estos dos diagramas están escritos en Mermaid (GitHub los dibuja); no se export
 - **Login real con un usuario de cada rol:** desde la app solo se recorrió el del Coordinador; faltan Monitor y Asistente (hacen falta
   cuentas reales). Sí se comprobó que `GET /api/health` responde 200, que una ruta protegida sin token responde 401 y que un login con
   datos vacíos responde 400.
-- **RLS y Data API de Supabase:** no revisados. La base solo la usa la API, no los clientes.
+- **Supabase:** revisado el 2-dic-2026: la Data API está desactivada y el Security Advisor no reporta errores ni advertencias. La base
+  solo la usa la API, no los clientes.
+- **Ubicación:** la app espera 3 segundos como máximo; si el teléfono tarda más, la marcación se guarda sin ubicación. En el emulador
+  la primera lectura tardó unos 4 segundos; falta medirlo en un teléfono real.
 - **Validación del JWT en la API:** emisor, firma, caducidad, `token_use=access` y `client_id` (`AccessTokenValidator`). El access
   token de Cognito no trae `aud`; su equivalente es `client_id`, que solo se comprueba si está configurado.
 - **Capa `Datasource`:** agregada el 1-dic (la rúbrica la nombra; el proyecto de referencia del profesor no la tiene). Son envoltorios finos

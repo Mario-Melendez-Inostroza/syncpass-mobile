@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solo debug: desde Android 17, llegar a un API en tu propio equipo (10.0.2.2) exige el permiso de red local.
+     Se concede a mano: adb shell pm grant com.android.syncpass android.permission.ACCESS_LOCAL_NETWORK
+     La versión de release usa el API Gateway público y no lo necesita. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+</manifest>

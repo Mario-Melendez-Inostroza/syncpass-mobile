@@ -45,12 +45,12 @@ Cada rol se decide por el grupo del token (`cognito:groups`) y el servidor respo
 | **RF-06** | Registrar la asistencia **eligiendo al asistente de una lista** con búsqueda por código, con confirmación | Monitor, Coordinador | Alta | U · E |
 | **RF-07** | **Dar de alta a una persona sin inscripción** y marcarla presente en un solo paso, sin datos personales | Monitor, Coordinador | Alta | U · sin verificar en el emulador |
 | **RF-08** | Impedir marcar dos veces a la misma persona en el mismo evento | Monitor, Coordinador | Alta | U · E |
-| **RF-09** | Registrar **sin conexión**: toda marcación y encuesta se guarda primero en el teléfono con estado `PENDIENTE` | Monitor, Coordinador | Alta | U · sin verificar con modo avión |
+| **RF-09** | Registrar **sin conexión**: toda marcación y encuesta se guarda primero en el teléfono con estado `PENDIENTE` | Monitor, Coordinador | Alta | U · verificado en emulador con modo avión y servidor de prueba local (2-dic-2026) |
 | **RF-10** | **Sincronizar por lotes**: en segundo plano cuando hay red y con el botón «Sincronizar ahora»; reenviar es inocuo (idempotente por `uuid`) | Monitor, Coordinador | Alta | U · E (envío automático) |
 | **RF-11** | Mostrar cuánto hay **pendiente**, **sincronizado** y **rechazado**, explicar el motivo del rechazo y permitir **reintentar** | Monitor, Coordinador | Media | U · E (pendientes) |
 | **RF-12** | Aplicar la **encuesta de valoración** al marcar: satisfacción 1–5, utilidad 1–5 y comentario opcional (máx. 1000 caracteres) | Monitor, Coordinador | Alta | U |
 | **RF-13** | Guardar la **ubicación referencial** de cada marcación; el servidor la clasifica (`VALIDA`, `FUERA_DE_RADIO`, `SIN_UBICACION`) y **nunca rechaza** por ella | Monitor, Coordinador | Media | U · sin verificar en el emulador |
-| **RF-14** | Dar **retroalimentación inmediata** (confirmación, error, «Registrando…», pendiente de enviar) y avisos del sistema | Todos | Media | U · E · avisos del sistema sin verificar |
+| **RF-14** | Dar **retroalimentación inmediata** (confirmación, error, «Registrando…», pendiente de enviar) y avisos del sistema | Todos | Media | U · E · aviso de sincronización visto en emulador (2-dic-2026) |
 | **RF-15** | **Gestionar proyectos, eventos (cupos, quórum mínimo, recinto, GPS) y asistentes** (crear, editar, eliminar) con las reglas del servidor (409 si hay dependencias) | Coordinador | Alta | U |
 | **RF-16** | Ver el **quórum del evento** (marcados, mínimo, dentro/fuera del radio, encuestas y promedios); solo lo que ya se sincronizó | Coordinador | Alta | U · sin verificar con datos reales |
 | **RF-17** | Imprimir o ver las **credenciales QR** de los asistentes (solo identificador sintético) | Coordinador | Media | U · sin verificar con lector |
@@ -60,7 +60,7 @@ Cada rol se decide por el grupo del token (`cognito:groups`) y el servidor respo
 | **RF-21** | Mostrar la **credencial QR propia** | Asistente | Media | U · sin verificar con lector |
 | **RF-22** | **Cerrar sesión** sin perder los registros pendientes de ese usuario | Todos | Media | U |
 | **RF-23** | **Recuperar la contraseña** | Todos | Baja | API: implementado y con pruebas del controlador; web: **implementado** (`/#/recuperar`; no se prueba contra el backend real por decisión del estudiante); app: **no implementado** |
-| **RF-24** | **Panel web** del coordinador: ingreso, proyectos, eventos, quórum, asistentes, credenciales e informe | Coordinador | Alta | U (233 pruebas); sin verificar contra el servidor real |
+| **RF-24** | **Panel web** del coordinador: ingreso, proyectos, eventos, quórum, asistentes, credenciales e informe | Coordinador | Alta | U (235 pruebas); sin verificar contra el servidor real |
 
 ## 4. Requerimientos no funcionales (RNF)
 
@@ -76,7 +76,7 @@ Cada rol se decide por el grupo del token (`cognito:groups`) y el servidor respo
 | **RNF-08** | Usabilidad | Botones grandes (56 dp principales, ≥ 48 dp táctiles), una mano, español simple, **modo claro y oscuro** | Tema Material 3 propio; componentes comunes | E (claro); modo oscuro y teléfono sin verificar |
 | **RNF-09** | Mantenibilidad | **MVVM estricto**: la pantalla solo dibuja y el ViewModel solo conoce repositorios | 8 repositorios; ningún ViewModel importa DAO ni Retrofit | `grep` de imports · 199 pruebas |
 | **RNF-10** | Calidad | Cobertura mínima de **30 %** verificable | JaCoCo: **82 %** de líneas en la lógica; 28 % contando también las pantallas de Compose | Reporte JaCoCo |
-| **RNF-11** | Evolución | Cambios de esquema sin perder datos | Migraciones de Room y esquemas exportados; no se usa `fallbackToDestructiveMigration`; Flyway en el servidor | Pruebas de migración instrumentadas **sin ejecutar** |
+| **RNF-11** | Evolución | Cambios de esquema sin perder datos | Migraciones de Room y esquemas exportados; no se usa `fallbackToDestructiveMigration`; Flyway en el servidor | 3 pruebas instrumentadas ejecutadas en emulador (2-dic-2026) |
 | **RNF-12** | Portabilidad | La URL de la API no está escrita en el código | `.env` → `BuildConfig` → `AppConfig` | Verificado |
 
 ## 5. Casos de uso
@@ -197,6 +197,6 @@ Pantallas de la app Android (`ui/…`); pruebas de la app (`app/src/test`) y del
 | RF-20 | `WorkshopsScreen` | `GET /api/mi/talleres`, `POST/DELETE /api/mi/talleres/{id}/inscripcion` | `ScreenViewModelsTest`, `RepositoriesTest`; backend: `AttendeeAccountTest` |
 | RF-21 | `CredentialScreen` | `GET /api/mi/perfil` | `ScreenViewModelsTest`; backend: `MyProfileDtoTest` |
 | RF-23 | App: sin pantalla · Web: `/#/recuperar` | `POST /api/auth/olvide-contrasena/{solicitar,confirmar}` | Backend: `PasswordRecoveryControllerTest`; web: pruebas de `RecoverPage`. Sin prueba contra el servidor real |
-| RF-24 | Web: `/#/`, `/#/ingresar`, `/#/eventos/:id`, `/#/proyectos/…`, `/#/asistentes`, `/#/informes` | Todas las de coordinador | Web: 233 pruebas (Vitest Browser Mode) |
+| RF-24 | Web: `/#/`, `/#/ingresar`, `/#/eventos/:id`, `/#/proyectos/…`, `/#/asistentes`, `/#/informes` | Todas las de coordinador | Web: 235 pruebas (Vitest Browser Mode) |
 
 > Esta matriz se revisa cada vez que cambia una pantalla, un endpoint o una prueba. Si una fila deja de ser cierta, se corrige en el mismo commit.

@@ -224,7 +224,9 @@ Requisitos: Android Studio reciente, JDK 21 o superior (el que trae Android Stud
 1. Abre la carpeta `SyncPass` en Android Studio y espera al *Gradle sync*.
 2. Levanta el backend (carpeta `fs2-api`) en el puerto 8080. Para tener catálogo de prueba, arráncalo con el perfil
    `demo` (`SPRING_PROFILES_ACTIVE=demo`), que carga datos **ficticios**. Nunca lo uses en producción.
-3. Ejecuta la app en el **emulador**. El emulador ve el equipo anfitrión como `10.0.2.2`, que es la URL de debug.
+3. Ejecuta la app en el **emulador**. El emulador ve el equipo anfitrión como `10.0.2.2`, que es la URL de debug (si tu `.env`
+   define `API_BASE_URL`, manda ese valor). En Android 17 o superior concede además el permiso de red local, solo en debug:
+   `adb shell pm grant com.android.syncpass android.permission.ACCESS_LOCAL_NETWORK`.
 4. Inicia sesión con un usuario del pool que pertenezca a `COORDINADOR`, `MONITOR` o `ASISTENTE` (este último se crea solo desde la app).
 
 Desde la terminal:
