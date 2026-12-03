@@ -117,7 +117,7 @@ Además, el **asistente** tiene su propio flujo de inscripción (inscribirse y c
 | **View** | Dibuja el estado y avisa los toques. No toma decisiones | `ui/**/…Screen.kt` |
 | **ViewModel** | Guarda el estado de la pantalla (`StateFlow`, un `…UiState` por pantalla), ejecuta las acciones, sobrevive a girar la pantalla. **Solo conoce repositorios**: nunca un DAO ni una API de Retrofit | `ui/**/…ViewModel.kt`, `ui/**/…UiState.kt` |
 | **Repository** | Único punto de acceso a los datos. Decide si algo sale de Room (Local) o del servidor (Remote). `CheckInRepository` (reglas de marcación), `CatalogRepository`, `SyncRepository`, `LocationRepository`, `MyAccountRepository`, `SummaryRepository`, `ManagementRepository` y `AuthRepository` | `data/repository/`, `core/auth/` |
-| **Datasource** | Envuelven cada DAO (Local) y cada API de Retrofit (Remote); los Repository dependen de ellos | `data/local/LocalDataSources.kt`, `data/remote/RemoteDataSources.kt` |
+| **Datasource** | Envuelven los DAO (Local) y las APIs de datos de Retrofit (Remote); los repositorios de datos dependen de ellos (la autenticación usa sus APIs directamente) | `data/local/LocalDataSources.kt`, `data/remote/RemoteDataSources.kt` |
 | **Local / Remote** | Room: entidades y DAO. Retrofit: interfaces de la API y DTO. Más `SyncEngine` (sincronización) | `data/local/`, `core/network/`, `sync/` |
 
 La capa de red separa también **interfaz → implementación**: `ManagementApi`, `SyncPassApi`… son interfaces y Retrofit
