@@ -7,8 +7,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.android.syncpass.AppContainer
-import com.android.syncpass.data.repository.SincronizacionRepository
-import com.android.syncpass.sync.ResultadoSync
+import com.android.syncpass.data.repository.SyncRepository
+import com.android.syncpass.sync.SyncOutcome
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -28,7 +28,7 @@ inline fun <reified VM : ViewModel> viewModelDe(noinline crear: (AppContainer) -
 }
 
 /** Fechas legibles en la zona horaria del teléfono (el servidor y la base guardan UTC). */
-object Formato {
+object Formats {
     private val fechaHora = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm", Locale("es", "CL"))
         .withZone(ZoneId.systemDefault())
     private val hora = DateTimeFormatter.ofPattern("HH:mm", Locale("es", "CL"))
@@ -55,8 +55,8 @@ object Formato {
 }
 
 /** Texto para el usuario tras una sincronización manual. */
-fun mensajeDe(resultado: ResultadoSync): String = when (resultado) {
-    is ResultadoSync.Completa -> {
+fun mensajeDe(resultado: SyncOutcome): String = when (resultado) {
+    is SyncOutcome.Completed -> {
         val r = resultado.resumen
         val enviados = r.totalSincronizados
         val fallidos = r.asistencias.fallidos + r.encuestas.fallidos
@@ -66,9 +66,9 @@ fun mensajeDe(resultado: ResultadoSync): String = when (resultado) {
             else -> "Todo está al día."
         }
     }
-    ResultadoSync.SinSesion -> "Inicia sesión para sincronizar."
-    is ResultadoSync.ErrorRed -> "Sin conexión con el servidor. Se enviará solo cuando vuelva la señal."
-    is ResultadoSync.ErrorServidor ->
+    SyncOutcome.NoSession -> "Inicia sesión para sincronizar."
+    is SyncOutcome.NetworkFailure -> "Sin conexión con el servidor. Se enviará solo cuando vuelva la señal."
+    is SyncOutcome.ServerFailure ->
         "El servidor respondió con un error${resultado.codigo?.let { " ($it)" } ?: ""}. Se reintentará más tarde."
 }
 
@@ -76,8 +76,8 @@ fun mensajeDe(resultado: ResultadoSync): String = when (resultado) {
  * Ejecuta una sincronización manual y avisa del resultado. Lo comparten las pantallas que tienen un botón
  * "Sincronizar ahora"; el envío automático lo hace WorkManager (SyncWorker).
  */
-class AccionSincronizar(
-    private val sincronizacion: SincronizacionRepository,
+class SyncAction(
+    private val sincronizacion: SyncRepository,
     private val alcance: kotlinx.coroutines.CoroutineScope,
     private val alMensaje: (String) -> Unit,
 ) {

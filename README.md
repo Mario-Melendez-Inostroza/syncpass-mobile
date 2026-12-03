@@ -100,9 +100,9 @@ con validación en el formulario antes de enviar y el mensaje del servidor cuand
 | **Eventos (talleres)** | Proyecto, nombre, fecha y hora, cupos, quórum mínimo, recinto y GPS | El quórum no supera los cupos; latitud y longitud van juntas; no se elimina un evento con asistencias |
 | **Asistentes** | Tipo e inscripción; alta de 1 a 200 de una vez ("edición de estudiantes del curso") | El código lo genera el servidor; no se elimina a quien tiene asistencias |
 
-Además, el **asistente** tiene su propio flujo de inscripción (inscribirse y cancelar). Código en `ui/gestion/`
-(`GestionFormularios.kt` validaciones, `MantenedorViewModel.kt` y un ViewModel por mantenedor para la lógica,
-`GestionScreens.kt` pantallas).
+Además, el **asistente** tiene su propio flujo de inscripción (inscribirse y cancelar). Código en `ui/management/`
+(`ManagementForms.kt` validaciones, `CrudViewModel.kt` y un ViewModel por mantenedor para la lógica,
+`ManagementScreens.kt` pantallas).
 
 ## Arquitectura de la app (MVVM)
 
@@ -116,11 +116,11 @@ Además, el **asistente** tiene su propio flujo de inscripción (inscribirse y c
 |---|---|---|
 | **View** | Dibuja el estado y avisa los toques. No toma decisiones | `ui/**/…Screen.kt` |
 | **ViewModel** | Guarda el estado de la pantalla (`StateFlow`, un `…UiState` por pantalla), ejecuta las acciones, sobrevive a girar la pantalla. **Solo conoce repositorios**: nunca un DAO ni una API de Retrofit | `ui/**/…ViewModel.kt`, `ui/**/…UiState.kt` |
-| **Repository** | Único punto de acceso a los datos. Decide si algo sale de Room (Local) o del servidor (Remote). `RegistroRepository` (reglas de marcación), `CatalogoRepository`, `SincronizacionRepository`, `UbicacionRepository`, `MiCuentaRepository`, `ResumenRepository`, `GestionRepository` y `AuthRepository` | `data/repository/`, `core/auth/` |
+| **Repository** | Único punto de acceso a los datos. Decide si algo sale de Room (Local) o del servidor (Remote). `CheckInRepository` (reglas de marcación), `CatalogRepository`, `SyncRepository`, `LocationRepository`, `MyAccountRepository`, `SummaryRepository`, `ManagementRepository` y `AuthRepository` | `data/repository/`, `core/auth/` |
 | **Datasource** | Envuelven cada DAO (Local) y cada API de Retrofit (Remote); los Repository dependen de ellos | `data/local/LocalDataSources.kt`, `data/remote/RemoteDataSources.kt` |
 | **Local / Remote** | Room: entidades y DAO. Retrofit: interfaces de la API y DTO. Más `SyncEngine` (sincronización) | `data/local/`, `core/network/`, `sync/` |
 
-La capa de red separa también **interfaz → implementación**: `GestionApi`, `SyncPassApi`… son interfaces y Retrofit
+La capa de red separa también **interfaz → implementación**: `ManagementApi`, `SyncPassApi`… son interfaces y Retrofit
 genera la implementación; en las pruebas se sustituyen por dobles, sin servidor.
 
 ### Conceptos que usamos, explicados
@@ -161,17 +161,17 @@ genera la implementación; en las pruebas se sustituyen por dobles, sin servidor
 
 | Requisito del caso | Cómo está resuelto |
 |---|---|
-| QR para registrar asistencia (§2.4, §3.3) | `CamaraEscaner` (CameraX + ML Kit) lee `ASISTENTE_{id}`; el coordinador ve y puede imprimir las credenciales (`CredencialesScreen`, ZXing). Sin cámara se elige de una lista |
+| QR para registrar asistencia (§2.4, §3.3) | `ScannerCamera` (CameraX + ML Kit) lee `ASISTENTE_{id}`; el coordinador ve y puede imprimir las credenciales (`CredentialsScreen`, ZXing). Sin cámara se elige de una lista |
 | Modo **offline-first** (§2.4, §3.3) | Todo se guarda primero en Room. Ninguna acción de registro necesita red |
 | **Batch sync** de asistencias y encuestas (§3.4) | `SyncEngine` sube en lotes de 100, con `uuid` idempotente; WorkManager lo ejecuta al volver la red |
 | Descarga periódica de proyectos y eventos (§3.4) | `GET /api/sync/catalogo?desde=` incremental, al abrir y cada 15 min |
 | Bandera de sincronización y marcas de tiempo (§3.2, §3.4) | `estadoSync` (PENDIENTE / SINCRONIZADO / FALLIDO) y `marcadoEnMillis` del reloj del dispositivo |
-| GPS **referencial** (§3.3) | `FusedUbicacionProvider`; si no hay permiso o señal, se registra igual (el servidor lo clasifica `SIN_UBICACION`) |
+| GPS **referencial** (§3.3) | `FusedLocationProvider`; si no hay permiso o señal, se registra igual (el servidor lo clasifica `SIN_UBICACION`) |
 | Alta de quien llega **sin inscripción previa** (§3.1) | "Agregar persona sin inscripción" en la lista: eligiendo Estudiante, Vecino o Docente, la persona queda creada y marcada en un solo paso, también sin conexión. Nace con un id provisional negativo y se reemplaza por el real al sincronizar (`SyncEngine`); sin ningún dato personal |
-| Encuesta inmediata, escala 1 a 5 (§2.4, §3.2) | `EncuestaScreen`: satisfacción, utilidad y comentarios |
+| Encuesta inmediata, escala 1 a 5 (§2.4, §3.2) | `SurveyScreen`: satisfacción, utilidad y comentarios |
 | Avisos visuales inmediatos (§3.3) | Aviso en pantalla tras cada acción, banner de pendientes y notificación al terminar de sincronizar |
 | Autenticación por roles (§3.4) | Grupos de Cognito **COORDINADOR**, **MONITOR** y **ASISTENTE** (`cognito:groups`) |
-| Quórum en vivo (§2.4, §4.1) | `ResumenScreen` (solo COORDINADOR; el servidor lo hace cumplir con un 403) |
+| Quórum en vivo (§2.4, §4.1) | `SummaryScreen` (solo COORDINADOR; el servidor lo hace cumplir con un 403) |
 | Claro/oscuro, botones grandes, una mano (§3.3) | Material 3 con la paleta azul de la marca (la misma de la web). Claro por defecto; el **modo oscuro**, en azul marino, se activa en Perfil y se recuerda. Botones principales de 56 dp; mínimo táctil de 48 dp |
 | Android 8.0 (API 26) o superior (§5.1) | `minSdk = 26` |
 | Sin datos personales reales (§5.1) | El asistente es un código sintético; el QR solo lleva `ASISTENTE_{id}` |
@@ -194,11 +194,11 @@ real la hace el servidor en cada petición.
 ## Arquitectura: carpetas y decisiones de diseño
 
 ```
-ui/            Compose + ViewModels (una carpeta por pantalla). Navegación en Navegacion.kt
-sync/          SyncEngine (lógica pura), SyncWork (WorkManager), SyncEstado, SyncPrefs
+ui/            Compose + ViewModels (una carpeta por pantalla). Navegación en Navigation.kt
+sync/          SyncEngine (lógica pura), SyncWork (WorkManager), SyncState, SyncPrefs
 data/          repository/ (los repositorios que usan los ViewModels), Mappers, local/ (Room)
 core/config/   AppConfig: la URL de la API (nunca escrita en el código; viene de .env)
-core/          auth/ (tokens, JWT, login), network/ (Retrofit, DTOs), qr/, Plataforma.kt (GPS, notificaciones)
+core/          auth/ (tokens, JWT, login), network/ (Retrofit, DTOs), qr/, Platform.kt (GPS, notificaciones)
 AppContainer   inyección de dependencias manual (sin Hilt: el caso no lo exige)
 ```
 
@@ -224,7 +224,9 @@ Requisitos: Android Studio reciente, JDK 21 o superior (el que trae Android Stud
 1. Abre la carpeta `SyncPass` en Android Studio y espera al *Gradle sync*.
 2. Levanta el backend (carpeta `fs2-api`) en el puerto 8080. Para tener catálogo de prueba, arráncalo con el perfil
    `demo` (`SPRING_PROFILES_ACTIVE=demo`), que carga datos **ficticios**. Nunca lo uses en producción.
-3. Ejecuta la app en el **emulador**. El emulador ve el equipo anfitrión como `10.0.2.2`, que es la URL de debug.
+3. Ejecuta la app en el **emulador**. El emulador ve el equipo anfitrión como `10.0.2.2`, que es la URL de debug (si tu `.env`
+   define `API_BASE_URL`, manda ese valor). En Android 17 o superior concede además el permiso de red local, solo en debug:
+   `adb shell pm grant com.android.syncpass android.permission.ACCESS_LOCAL_NETWORK`.
 4. Inicia sesión con un usuario del pool que pertenezca a `COORDINADOR`, `MONITOR` o `ASISTENTE` (este último se crea solo desde la app).
 
 Desde la terminal:
@@ -310,7 +312,7 @@ resto. Los nombres de campo se comprobaron mecánicamente contra los DTO del bac
 
 ## Pruebas
 
-198 pruebas unitarias, 0 fallos (más 3 instrumentadas de migración de Room en emulador). Cobertura de la lógica 82 % de líneas (`jacocoLogicaReport`); la cobertura completa con Compose es 28,3 %. Cubren, sin emulador:
+199 pruebas unitarias, 0 fallos (más 3 instrumentadas de migración de Room en emulador). Cobertura de la lógica 82 % de líneas (`jacocoLogicaReport`); la cobertura completa con Compose es 28,4 %. Cubren, sin emulador:
 
 - **Autenticación** (`AuthFlowTest`): login, errores del backend, rol inválido, y los cinco escenarios de renovación
   de token contra un servidor simulado (renueva y repite, sesión terminada, sin red, error 500, sin bucle).
@@ -320,7 +322,7 @@ resto. Los nombres de campo se comprobaron mecánicamente contra los DTO del bac
 - **Alta en terreno** (27 casos): alta y marcación atómicas (si falla una, no queda la otra), ids provisionales
   distintos, reemplazo por el id real con sus asistencias, reenvío tras perder la respuesta, alta rechazada, y el
   JSON exacto del endpoint nuevo.
-- **Mantenedores** (`GestionTest`, 15 casos): validación de los formularios (incluida la conversión de la hora local a UTC),
+- **Mantenedores** (`ManagementTest`, 15 casos): validación de los formularios (incluida la conversión de la hora local a UTC),
   crear/editar/eliminar con su recarga, y el mensaje del servidor ante un 409 o un 403.
 - **Reglas de registro**, **ViewModels** (antirrebote del QR, login, sesión, quórum), **QR** y **JWT**.
 
@@ -349,7 +351,7 @@ elegir un tipo → comprobar que queda marcada y "pendiente de enviar" → con r
 
 ## Pendiente
 
-- Probar lo nuevo en dispositivo (arriba) y ejecutar `MigracionRoomTest`.
+- Probar lo nuevo en dispositivo (arriba) y ejecutar `RoomMigrationTest`.
 - Un alta rechazada por el servidor deja sus asistencias esperando sin avisar al usuario (no debería ocurrir: el
   tipo y el uuid los controla la app).
 - Un `network_security_config` y la URL de release reales cuando exista API Gateway.
@@ -364,4 +366,4 @@ Proyecto del curso DSY1105 · Desarrollo de Aplicaciones Móviles · Duoc UC.
 |---|---|---|
 | Mario Meléndez | [Mario-Melendez-Inostroza](https://github.com/Mario-Melendez-Inostroza) | Desarrollo e integración del sistema |
 | Benjamín Canales | [bx1423](https://github.com/bx1423) | Pruebas de los roles del usuario (`UserInfoTest`) |
-| María José Huenul | [Monnacohu](https://github.com/Monnacohu) | Pruebas del formateo de fechas y decimales (`FormatoTest`) |
+| María José Huenul | [Monnacohu](https://github.com/Monnacohu) | Pruebas del formateo de fechas y decimales (`FormatterTest`) |

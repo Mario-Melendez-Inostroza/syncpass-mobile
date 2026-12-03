@@ -185,8 +185,8 @@ tasks.register<JacocoReport>("jacocoLogicaReport") {
             exclude(
                 "**/ui/**/*Screen*",
                 "**/ui/theme/**",
-                "**/ui/componentes/**",
-                "**/ui/Navegacion*",
+                "**/ui/components/**",
+                "**/ui/Navigation*",
                 "**/*ComposableSingletons*",
                 "**/*_Impl*",
                 "**/BuildConfig*",

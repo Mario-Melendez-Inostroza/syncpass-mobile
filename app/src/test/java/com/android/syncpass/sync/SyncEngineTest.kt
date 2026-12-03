@@ -1,20 +1,20 @@
 package com.android.syncpass.sync
 
 import com.android.syncpass.core.network.ApiResponse
-import com.android.syncpass.core.network.AsistenteDto
-import com.android.syncpass.core.network.CatalogoDto
-import com.android.syncpass.core.network.EventoDto
-import com.android.syncpass.core.network.ProyectoDto
-import com.android.syncpass.core.network.ResultadoSyncDto
-import com.android.syncpass.data.local.AsistenciaEntity
-import com.android.syncpass.data.local.EncuestaEntity
-import com.android.syncpass.data.local.EstadoSync
-import com.android.syncpass.testing.FakeAsistenciaDao
-import com.android.syncpass.testing.FakeCatalogoDao
-import com.android.syncpass.testing.FakeEncuestaDao
+import com.android.syncpass.core.network.AttendeeDto
+import com.android.syncpass.core.network.CatalogDto
+import com.android.syncpass.core.network.EventDto
+import com.android.syncpass.core.network.ProjectDto
+import com.android.syncpass.core.network.SyncResultDto
+import com.android.syncpass.data.local.AttendanceEntity
+import com.android.syncpass.data.local.SurveyEntity
+import com.android.syncpass.data.local.SyncStatus
+import com.android.syncpass.testing.FakeAttendanceDao
+import com.android.syncpass.testing.FakeCatalogDao
+import com.android.syncpass.testing.FakeSurveyDao
 import com.android.syncpass.testing.FakeSyncApi
 import com.android.syncpass.testing.FakeSyncPrefs
-import com.android.syncpass.testing.RelojFijo
+import com.android.syncpass.testing.FixedClock
 import com.android.syncpass.testing.respuestaLote
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -34,20 +34,20 @@ class SyncEngineTest {
 
     private val sub = "sub-monitor"
     private lateinit var api: FakeSyncApi
-    private lateinit var catalogo: FakeCatalogoDao
-    private lateinit var asistencias: FakeAsistenciaDao
-    private lateinit var encuestas: FakeEncuestaDao
+    private lateinit var catalogo: FakeCatalogDao
+    private lateinit var asistencias: FakeAttendanceDao
+    private lateinit var encuestas: FakeSurveyDao
     private lateinit var prefs: FakeSyncPrefs
-    private lateinit var reloj: RelojFijo
+    private lateinit var reloj: FixedClock
 
     @Before
     fun preparar() {
         api = FakeSyncApi()
-        catalogo = FakeCatalogoDao()
-        asistencias = FakeAsistenciaDao()
-        encuestas = FakeEncuestaDao()
+        catalogo = FakeCatalogDao()
+        asistencias = FakeAttendanceDao()
+        encuestas = FakeSurveyDao()
         prefs = FakeSyncPrefs()
-        reloj = RelojFijo()
+        reloj = FixedClock()
     }
 
     private fun motor(subActual: suspend () -> String? = { sub }) =
@@ -57,21 +57,21 @@ class SyncEngineTest {
         uuid: String,
         asistente: Long = uuid.hashCode().toLong().coerceAtLeast(1),
         usuario: String = sub,
-        estado: EstadoSync = EstadoSync.PENDIENTE,
+        estado: SyncStatus = SyncStatus.PENDIENTE,
         marcado: Long = 1_793_199_851_000L,
         lat: Double? = null,
         lon: Double? = null,
         motivo: String? = null,
-    ) = AsistenciaEntity(uuid, eventoId = 1, asistenteId = asistente, marcadoEnMillis = marcado, latitud = lat,
+    ) = AttendanceEntity(uuid, eventoId = 1, asistenteId = asistente, marcadoEnMillis = marcado, latitud = lat,
         longitud = lon, usuarioSub = usuario, estadoSync = estado, motivoFallo = motivo)
 
-    private fun encuesta(uuid: String, asistenciaUuid: String, usuario: String = sub) = EncuestaEntity(
+    private fun encuesta(uuid: String, asistenciaUuid: String, usuario: String = sub) = SurveyEntity(
         uuid, asistenciaUuid, satisfaccion = 5, utilidad = 4, comentarios = "Muy útil",
         enviadaEnMillis = 1_793_203_451_000L, usuarioSub = usuario,
     )
 
-    private fun guardar(vararg lista: AsistenciaEntity) = lista.forEach { asistencias.filas[it.uuid] = it }
-    private fun guardar(vararg lista: EncuestaEntity) = lista.forEach { encuestas.filas[it.uuid] = it }
+    private fun guardar(vararg lista: AttendanceEntity) = lista.forEach { asistencias.filas[it.uuid] = it }
+    private fun guardar(vararg lista: SurveyEntity) = lista.forEach { encuestas.filas[it.uuid] = it }
 
     private fun res(
         uuid: String?,
@@ -82,7 +82,7 @@ class SyncEngineTest {
         validacion: String? = null,
         distancia: Int? = null,
         detalle: String? = null,
-    ) = ResultadoSyncDto(indice, uuid, estado, motivo, id, validacion, distancia, detalle)
+    ) = SyncResultDto(indice, uuid, estado, motivo, id, validacion, distancia, detalle)
 
     private fun sincronizar(motor: SyncEngine = motor()) = runBlocking { motor.sincronizar() }
 
@@ -96,7 +96,7 @@ class SyncEngineTest {
 
         val resultado = sincronizar(motor(subActual = { null }))
 
-        assertEquals(ResultadoSync.SinSesion, resultado)
+        assertEquals(SyncOutcome.NoSession, resultado)
         assertTrue(api.llamadas.isEmpty())
     }
 
@@ -104,10 +104,10 @@ class SyncEngineTest {
 
     @Test
     fun `la primera descarga pide todo el catalogo y las siguientes solo lo nuevo`() {
-        api.alCatalogo = { ApiResponse(true, CatalogoDto(servidorEn = "2026-10-28T15:00:00Z")) }
+        api.alCatalogo = { ApiResponse(true, CatalogDto(servidorEn = "2026-10-28T15:00:00Z")) }
         sincronizar()
 
-        api.alCatalogo = { ApiResponse(true, CatalogoDto(servidorEn = "2026-10-28T16:00:00Z")) }
+        api.alCatalogo = { ApiResponse(true, CatalogDto(servidorEn = "2026-10-28T16:00:00Z")) }
         sincronizar()
 
         assertEquals(listOf(null, "2026-10-28T15:00:00Z"), api.desdeRecibidos)
@@ -119,31 +119,31 @@ class SyncEngineTest {
         api.alCatalogo = {
             ApiResponse(
                 true,
-                CatalogoDto(
+                CatalogDto(
                     servidorEn = "2026-10-28T15:00:00Z",
                     proyectos = listOf(
-                        ProyectoDto(1, "Alfabetización digital", null, "tecnologia", "UV-12", "2026-08-01", null, "EN_CURSO"),
-                        ProyectoDto(id = 2), // incompleto
+                        ProjectDto(1, "Alfabetización digital", null, "tecnologia", "UV-12", "2026-08-01", null, "EN_CURSO"),
+                        ProjectDto(id = 2), // incompleto
                     ),
                     eventos = listOf(
-                        EventoDto(10, 1, "Taller", "2026-11-05T15:00:00Z", 30, "Sede", -33.5, -70.6, null),
-                        EventoDto(id = 11, nombre = "sin proyecto"),
+                        EventDto(10, 1, "Taller", "2026-11-05T15:00:00Z", 30, "Sede", -33.5, -70.6, null),
+                        EventDto(id = 11, nombre = "sin proyecto"),
                     ),
                     asistentes = listOf(
-                        AsistenteDto(100, "ASI-0001", "VECINO", "INSCRITO"),
-                        AsistenteDto(id = 101),
+                        AttendeeDto(100, "ASI-0001", "VECINO", "INSCRITO"),
+                        AttendeeDto(id = 101),
                     ),
                 ),
             )
         }
 
-        val resultado = sincronizar() as ResultadoSync.Completa
+        val resultado = sincronizar() as SyncOutcome.Completed
 
         assertEquals(setOf(1L), catalogo.proyectos.keys)
         assertEquals(setOf(10L), catalogo.eventos.keys)
         assertEquals("un evento sin radio usa el de por defecto", 200, catalogo.eventos[10]?.radioMetros)
         assertEquals(setOf(100L), catalogo.asistentes.keys)
-        assertEquals(ResumenCatalogo(1, 1, 1), resultado.resumen.catalogo)
+        assertEquals(CatalogSummary(1, 1, 1), resultado.resumen.catalogo)
     }
 
     @Test
@@ -153,20 +153,20 @@ class SyncEngineTest {
 
         val resultado = sincronizar()
 
-        assertTrue(resultado is ResultadoSync.ErrorRed)
+        assertTrue(resultado is SyncOutcome.NetworkFailure)
         assertEquals("2026-10-01T00:00:00Z", prefs.catalogoEn)
     }
 
     @Test
     fun `un catalogo con novedades da otra oportunidad a lo que fallo por referencia desconocida`() {
         guardar(
-            asistencia("a1", motivo = "EVENTO_NO_ENCONTRADO", estado = EstadoSync.FALLIDO),
-            asistencia("a2", motivo = "ASISTENTE_NO_ENCONTRADO", estado = EstadoSync.FALLIDO),
-            asistencia("a3", motivo = "DATOS_INVALIDOS: latitud", estado = EstadoSync.FALLIDO),
+            asistencia("a1", motivo = "EVENTO_NO_ENCONTRADO", estado = SyncStatus.FALLIDO),
+            asistencia("a2", motivo = "ASISTENTE_NO_ENCONTRADO", estado = SyncStatus.FALLIDO),
+            asistencia("a3", motivo = "DATOS_INVALIDOS: latitud", estado = SyncStatus.FALLIDO),
         )
         api.alCatalogo = {
-            ApiResponse(true, CatalogoDto("2026-10-28T15:00:00Z", eventos = listOf(
-                EventoDto(1, 1, "Taller", "2026-11-05T15:00:00Z", 30, "Sede", null, null, 200),
+            ApiResponse(true, CatalogDto("2026-10-28T15:00:00Z", eventos = listOf(
+                EventDto(1, 1, "Taller", "2026-11-05T15:00:00Z", 30, "Sede", null, null, 200),
             )))
         }
         api.alSubirAsistencias = { respuestaLote(emptyList()) }
@@ -175,16 +175,16 @@ class SyncEngineTest {
 
         // a1 y a2 volvieron a PENDIENTE y se enviaron; a3 (datos inválidos) no se reintenta jamás.
         assertEquals(listOf("a1", "a2"), api.lotesAsistencias.single().registros.map { it.uuid }.sorted())
-        assertEquals(EstadoSync.FALLIDO, asistencias.filas["a3"]?.estadoSync)
+        assertEquals(SyncStatus.FALLIDO, asistencias.filas["a3"]?.estadoSync)
     }
 
     @Test
     fun `un catalogo sin novedades no reabre los fallidos`() {
-        guardar(asistencia("a1", motivo = "EVENTO_NO_ENCONTRADO", estado = EstadoSync.FALLIDO))
+        guardar(asistencia("a1", motivo = "EVENTO_NO_ENCONTRADO", estado = SyncStatus.FALLIDO))
 
         sincronizar()
 
-        assertEquals(EstadoSync.FALLIDO, asistencias.filas["a1"]?.estadoSync)
+        assertEquals(SyncStatus.FALLIDO, asistencias.filas["a1"]?.estadoSync)
         assertTrue(api.lotesAsistencias.isEmpty())
     }
 
@@ -202,15 +202,15 @@ class SyncEngineTest {
             )
         }
 
-        val resultado = sincronizar() as ResultadoSync.Completa
+        val resultado = sincronizar() as SyncOutcome.Completed
 
         val a1 = asistencias.filas.getValue("a1")
-        assertEquals(EstadoSync.SINCRONIZADO, a1.estadoSync)
+        assertEquals(SyncStatus.SINCRONIZADO, a1.estadoSync)
         assertEquals(881L, a1.servidorId)
         assertEquals("VALIDA", a1.estadoValidacion)
         assertEquals(37, a1.distanciaMetros)
-        assertEquals(EstadoSync.SINCRONIZADO, asistencias.filas.getValue("a2").estadoSync)
-        assertEquals(ResumenLote(sincronizados = 2, fallidos = 0, pendientes = 0), resultado.resumen.asistencias)
+        assertEquals(SyncStatus.SINCRONIZADO, asistencias.filas.getValue("a2").estadoSync)
+        assertEquals(BatchSummary(sincronizados = 2, fallidos = 0, pendientes = 0), resultado.resumen.asistencias)
     }
 
     @Test
@@ -223,7 +223,7 @@ class SyncEngineTest {
         sincronizar()
 
         val a1 = asistencias.filas.getValue("a1")
-        assertEquals(EstadoSync.FALLIDO, a1.estadoSync)
+        assertEquals(SyncStatus.FALLIDO, a1.estadoSync)
         assertEquals("DATOS_INVALIDOS: latitud", a1.motivoFallo)
     }
 
@@ -241,13 +241,13 @@ class SyncEngineTest {
             )
         }
 
-        val resultado = sincronizar() as ResultadoSync.Completa
+        val resultado = sincronizar() as SyncOutcome.Completed
 
-        assertEquals(EstadoSync.SINCRONIZADO, asistencias.filas.getValue("ok1").estadoSync)
-        assertEquals(EstadoSync.SINCRONIZADO, asistencias.filas.getValue("dup").estadoSync)
-        assertEquals(EstadoSync.FALLIDO, asistencias.filas.getValue("sin-evento").estadoSync)
+        assertEquals(SyncStatus.SINCRONIZADO, asistencias.filas.getValue("ok1").estadoSync)
+        assertEquals(SyncStatus.SINCRONIZADO, asistencias.filas.getValue("dup").estadoSync)
+        assertEquals(SyncStatus.FALLIDO, asistencias.filas.getValue("sin-evento").estadoSync)
         assertEquals("EVENTO_NO_ENCONTRADO", asistencias.filas.getValue("sin-evento").motivoFallo)
-        assertEquals(EstadoSync.SINCRONIZADO, asistencias.filas.getValue("ok2").estadoSync)
+        assertEquals(SyncStatus.SINCRONIZADO, asistencias.filas.getValue("ok2").estadoSync)
         assertEquals(3, resultado.resumen.asistencias.sincronizados)
         assertEquals(1, resultado.resumen.asistencias.fallidos)
     }
@@ -262,7 +262,7 @@ class SyncEngineTest {
         assertEquals(listOf("mia"), api.lotesAsistencias.single().registros.map { it.uuid })
         assertEquals(
             "lo de otro usuario espera a que ese usuario inicie sesión",
-            EstadoSync.PENDIENTE,
+            SyncStatus.PENDIENTE,
             asistencias.filas.getValue("de-otro").estadoSync,
         )
     }
@@ -270,8 +270,8 @@ class SyncEngineTest {
     @Test
     fun `lo ya sincronizado o fallido no se reenvia`() {
         guardar(
-            asistencia("ya", estado = EstadoSync.SINCRONIZADO),
-            asistencia("mal", estado = EstadoSync.FALLIDO, motivo = "DATOS_INVALIDOS"),
+            asistencia("ya", estado = SyncStatus.SINCRONIZADO),
+            asistencia("mal", estado = SyncStatus.FALLIDO, motivo = "DATOS_INVALIDOS"),
         )
 
         sincronizar()
@@ -319,7 +319,7 @@ class SyncEngineTest {
         sincronizar()
 
         assertEquals(listOf(100, 100, 50), api.lotesAsistencias.map { it.registros.size })
-        assertTrue(asistencias.filas.values.all { it.estadoSync == EstadoSync.SINCRONIZADO })
+        assertTrue(asistencias.filas.values.all { it.estadoSync == SyncStatus.SINCRONIZADO })
     }
 
     @Test
@@ -331,7 +331,7 @@ class SyncEngineTest {
 
         sincronizar()
 
-        assertEquals(EstadoSync.FALLIDO, asistencias.filas.getValue("a1").estadoSync)
+        assertEquals(SyncStatus.FALLIDO, asistencias.filas.getValue("a1").estadoSync)
     }
 
     @Test
@@ -339,9 +339,9 @@ class SyncEngineTest {
         guardar(asistencia("a1"))
         api.alSubirAsistencias = { respuestaLote(listOf(res("a1", "ESTADO_NUEVO", 0))) }
 
-        val resultado = sincronizar() as ResultadoSync.Completa
+        val resultado = sincronizar() as SyncOutcome.Completed
 
-        assertEquals(EstadoSync.PENDIENTE, asistencias.filas.getValue("a1").estadoSync)
+        assertEquals(SyncStatus.PENDIENTE, asistencias.filas.getValue("a1").estadoSync)
         assertEquals(1, resultado.resumen.asistencias.pendientes)
     }
 
@@ -353,18 +353,18 @@ class SyncEngineTest {
         api.alSubirAsistencias = { throw IOException("se cortó la conexión") }
 
         val primero = sincronizar()
-        assertTrue(primero is ResultadoSync.ErrorRed)
-        assertTrue(asistencias.filas.values.all { it.estadoSync == EstadoSync.PENDIENTE })
+        assertTrue(primero is SyncOutcome.NetworkFailure)
+        assertTrue(asistencias.filas.values.all { it.estadoSync == SyncStatus.PENDIENTE })
 
         // Vuelve la red. Se reenvían los MISMOS uuid, y el servidor responde DUPLICADO a lo que ya recibió.
         api.alSubirAsistencias = { req ->
             respuestaLote(req.registros.mapIndexed { i, r -> res(r.uuid, "DUPLICADO", i, motivo = "UUID_YA_REGISTRADO", id = i + 1L) })
         }
-        val segundo = sincronizar() as ResultadoSync.Completa
+        val segundo = sincronizar() as SyncOutcome.Completed
 
         assertEquals(api.lotesAsistencias[0].registros.map { it.uuid }, api.lotesAsistencias[1].registros.map { it.uuid })
         assertEquals(2, segundo.resumen.asistencias.sincronizados)
-        assertTrue(asistencias.filas.values.all { it.estadoSync == EstadoSync.SINCRONIZADO })
+        assertTrue(asistencias.filas.values.all { it.estadoSync == SyncStatus.SINCRONIZADO })
     }
 
     @Test
@@ -378,9 +378,9 @@ class SyncEngineTest {
 
         val resultado = sincronizar()
 
-        assertTrue(resultado is ResultadoSync.ErrorRed)
-        assertEquals(100, asistencias.filas.values.count { it.estadoSync == EstadoSync.SINCRONIZADO })
-        assertEquals(50, asistencias.filas.values.count { it.estadoSync == EstadoSync.PENDIENTE })
+        assertTrue(resultado is SyncOutcome.NetworkFailure)
+        assertEquals(100, asistencias.filas.values.count { it.estadoSync == SyncStatus.SINCRONIZADO })
+        assertEquals(50, asistencias.filas.values.count { it.estadoSync == SyncStatus.PENDIENTE })
     }
 
     @Test
@@ -390,8 +390,8 @@ class SyncEngineTest {
 
         val resultado = sincronizar()
 
-        assertEquals(ResultadoSync.ErrorServidor(null), resultado)
-        assertEquals(EstadoSync.PENDIENTE, asistencias.filas.getValue("a1").estadoSync)
+        assertEquals(SyncOutcome.ServerFailure(null), resultado)
+        assertEquals(SyncStatus.PENDIENTE, asistencias.filas.getValue("a1").estadoSync)
     }
 
     @Test
@@ -401,25 +401,25 @@ class SyncEngineTest {
 
         val resultado = sincronizar()
 
-        assertEquals(ResultadoSync.ErrorServidor(500), resultado)
-        assertEquals(EstadoSync.PENDIENTE, asistencias.filas.getValue("a1").estadoSync)
+        assertEquals(SyncOutcome.ServerFailure(500), resultado)
+        assertEquals(SyncStatus.PENDIENTE, asistencias.filas.getValue("a1").estadoSync)
     }
 
     @Test
     fun `un 401 con la sesion viva es falta de red al renovar, no fin de sesion`() {
         api.alCatalogo = { throw httpError(401) }
 
-        assertTrue(sincronizar() is ResultadoSync.ErrorRed)
+        assertTrue(sincronizar() is SyncOutcome.NetworkFailure)
     }
 
     @Test
-    fun `un 401 con la sesion ya cerrada es SinSesion`() {
+    fun `un 401 con la sesion ya cerrada es NoSession`() {
         var consultas = 0
         api.alCatalogo = { throw httpError(401) }
 
         val resultado = sincronizar(motor(subActual = { if (consultas++ == 0) sub else null }))
 
-        assertEquals(ResultadoSync.SinSesion, resultado)
+        assertEquals(SyncOutcome.NoSession, resultado)
     }
 
     // ------------------------------------------------------------------ encuestas
@@ -434,12 +434,12 @@ class SyncEngineTest {
         sincronizar()
 
         assertEquals(listOf("catalogo", "asistencias", "encuestas"), api.llamadas)
-        assertEquals(EstadoSync.SINCRONIZADO, encuestas.filas.getValue("e1").estadoSync)
+        assertEquals(SyncStatus.SINCRONIZADO, encuestas.filas.getValue("e1").estadoSync)
     }
 
     @Test
     fun `la encuesta viaja con su escala y la hora del dispositivo`() {
-        guardar(asistencia("a1", estado = EstadoSync.SINCRONIZADO))
+        guardar(asistencia("a1", estado = SyncStatus.SINCRONIZADO))
         guardar(encuesta("e1", "a1"))
         api.alSubirEncuestas = { respuestaLote(listOf(res("e1", "ACEPTADO", 0, id = 1))) }
 
@@ -462,39 +462,39 @@ class SyncEngineTest {
         api.alSubirAsistencias = { respuestaLote(emptyList()) }
         api.alSubirEncuestas = { respuestaLote(listOf(res("e1", "RECHAZADO", 0, motivo = "ASISTENCIA_NO_ENCONTRADA"))) }
 
-        val resultado = sincronizar() as ResultadoSync.Completa
+        val resultado = sincronizar() as SyncOutcome.Completed
 
-        assertEquals(EstadoSync.PENDIENTE, encuestas.filas.getValue("e1").estadoSync)
+        assertEquals(SyncStatus.PENDIENTE, encuestas.filas.getValue("e1").estadoSync)
         assertEquals(1, resultado.resumen.encuestas.pendientes)
     }
 
     @Test
     fun `una encuesta cuya asistencia fallo definitivamente tambien falla`() {
-        guardar(asistencia("a1", estado = EstadoSync.FALLIDO, motivo = "DATOS_INVALIDOS"))
+        guardar(asistencia("a1", estado = SyncStatus.FALLIDO, motivo = "DATOS_INVALIDOS"))
         guardar(encuesta("e1", "a1"))
         api.alSubirEncuestas = { respuestaLote(listOf(res("e1", "RECHAZADO", 0, motivo = "ASISTENCIA_NO_ENCONTRADA"))) }
 
         sincronizar()
 
-        assertEquals(EstadoSync.FALLIDO, encuestas.filas.getValue("e1").estadoSync)
+        assertEquals(SyncStatus.FALLIDO, encuestas.filas.getValue("e1").estadoSync)
         assertEquals("ASISTENCIA_NO_ENCONTRADA", encuestas.filas.getValue("e1").motivoFallo)
     }
 
     @Test
     fun `encuesta ya registrada se da por sincronizada`() {
-        guardar(asistencia("a1", estado = EstadoSync.SINCRONIZADO))
+        guardar(asistencia("a1", estado = SyncStatus.SINCRONIZADO))
         guardar(encuesta("e1", "a1"))
         api.alSubirEncuestas = { respuestaLote(listOf(res("e1", "DUPLICADO", 0, motivo = "ENCUESTA_YA_REGISTRADA", id = 9))) }
 
         sincronizar()
 
-        assertEquals(EstadoSync.SINCRONIZADO, encuestas.filas.getValue("e1").estadoSync)
+        assertEquals(SyncStatus.SINCRONIZADO, encuestas.filas.getValue("e1").estadoSync)
         assertEquals(9L, encuestas.filas.getValue("e1").servidorId)
     }
 
     @Test
     fun `una encuesta con datos invalidos falla sin frenar las demas`() {
-        guardar(asistencia("a1", estado = EstadoSync.SINCRONIZADO), asistencia("a2", estado = EstadoSync.SINCRONIZADO))
+        guardar(asistencia("a1", estado = SyncStatus.SINCRONIZADO), asistencia("a2", estado = SyncStatus.SINCRONIZADO))
         guardar(encuesta("e1", "a1"), encuesta("e2", "a2"))
         api.alSubirEncuestas = {
             respuestaLote(
@@ -507,8 +507,8 @@ class SyncEngineTest {
 
         sincronizar()
 
-        assertEquals(EstadoSync.FALLIDO, encuestas.filas.getValue("e1").estadoSync)
-        assertEquals(EstadoSync.SINCRONIZADO, encuestas.filas.getValue("e2").estadoSync)
+        assertEquals(SyncStatus.FALLIDO, encuestas.filas.getValue("e1").estadoSync)
+        assertEquals(SyncStatus.SINCRONIZADO, encuestas.filas.getValue("e2").estadoSync)
     }
 
     // ------------------------------------------------------------------ marca de sincronización

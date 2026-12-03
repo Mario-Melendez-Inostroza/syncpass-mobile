@@ -20,9 +20,15 @@ Leyenda: ✅ hecho y verificado con pruebas · 🟡 hecho, falta probar en dispo
 | 11 | Integración continua con GitHub Actions (API y web) | ✅ corriendo en verde en cada push y Pull Request |
 | 12 | Archivos de contexto para la IA | ✅ |
 
+## Verificado en emulador (2-dic-2026)
+
+Con un servidor de prueba local y datos ficticios (no contra el backend real): registro y encuesta en modo avión, envío automático
+al volver la red, aviso de sincronización, pantalla de quórum, modo oscuro, áreas táctiles de al menos 48 dp en las pantallas
+recorridas y pruebas de migración de Room.
+
 ## Pendiente
 
-- ⬜ Probar en teléfono real: asistente, mantenedores, ícono, migración de Room v1 → v2 y apariencia.
+- ⬜ Probar en teléfono real: asistente, mantenedores, ícono, apariencia, lectura de QR y tiempo de obtención de la ubicación.
 - ⬜ Medir las metas del caso (tiempo de registro, tasa de respuesta); hoy son objetivos.
 - ⬜ Horas de participación por estudiante (la lista de quién asistió ya está en la web; las horas necesitan decidir el modelo de datos).
 - ✅ Hechos el 1-dic: recuperar contraseña (web), quórum mínimo visible en la app, validación de `token_use` y `client_id` en el backend, `/api/auth/registro` solo para coordinador, capa Datasource.

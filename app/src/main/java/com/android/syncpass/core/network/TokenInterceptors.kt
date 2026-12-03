@@ -12,7 +12,7 @@ import retrofit2.HttpException
 import java.io.IOException
 
 /** Rutas que se llaman SIN token: iniciar sesión, renovarlo y registrarse. */
-internal object RutasPublicas {
+internal object PublicRoutes {
     fun esPublica(ruta: String): Boolean =
         ruta.endsWith("/api/auth/login") ||
             ruta.endsWith("/api/auth/refresh") ||
@@ -29,7 +29,7 @@ class TokenInterceptor(private val storage: TokenStorage) : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        if (RutasPublicas.esPublica(request.url.encodedPath)) return chain.proceed(request)
+        if (PublicRoutes.esPublica(request.url.encodedPath)) return chain.proceed(request)
 
         val token = runBlocking { storage.tokens()?.accessToken }
         if (token.isNullOrBlank()) return chain.proceed(request)
@@ -57,7 +57,7 @@ class TokenAuthenticator(
     private val lock = Any()
 
     override fun authenticate(route: Route?, response: Response): Request? {
-        if (RutasPublicas.esPublica(response.request.url.encodedPath)) return null
+        if (PublicRoutes.esPublica(response.request.url.encodedPath)) return null
         // Un segundo 401 tras haber renovado significa que el problema no es el token caducado.
         if (generateSequence(response) { it.priorResponse }.count() >= 2) return null
 

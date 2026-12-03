@@ -1,36 +1,36 @@
 package com.android.syncpass.ui
 
-import com.android.syncpass.data.local.AsistenciaLocalDataSource
-import com.android.syncpass.data.local.CatalogoLocalDataSource
-import com.android.syncpass.data.local.EncuestaLocalDataSource
+import com.android.syncpass.data.local.AttendanceLocalDataSource
+import com.android.syncpass.data.local.CatalogLocalDataSource
+import com.android.syncpass.data.local.SurveyLocalDataSource
 import com.android.syncpass.data.remote.SyncRemoteDataSource
-import com.android.syncpass.core.Coordenadas
-import com.android.syncpass.core.UbicacionProvider
+import com.android.syncpass.core.Coordinates
+import com.android.syncpass.core.LocationProvider
 import com.android.syncpass.core.auth.AuthRepository
 import com.android.syncpass.core.auth.Tokens
 import com.android.syncpass.core.network.ApiResponse
 import com.android.syncpass.core.network.NetworkFactory
-import com.android.syncpass.core.network.ResumenEventoDto
-import com.android.syncpass.data.repository.RegistroRepository
-import com.android.syncpass.data.repository.ResumenRepository
-import com.android.syncpass.data.repository.UbicacionRepository
-import com.android.syncpass.data.local.AsistenteEntity
-import com.android.syncpass.data.local.EventoEntity
-import com.android.syncpass.ui.asistencia.MarcarViewModel
-import com.android.syncpass.ui.coordinador.ResumenViewModel
+import com.android.syncpass.core.network.EventSummaryDto
+import com.android.syncpass.data.repository.CheckInRepository
+import com.android.syncpass.data.repository.SummaryRepository
+import com.android.syncpass.data.repository.LocationRepository
+import com.android.syncpass.data.local.AttendeeEntity
+import com.android.syncpass.data.local.EventEntity
+import com.android.syncpass.ui.attendance.CheckInViewModel
+import com.android.syncpass.ui.coordinator.SummaryViewModel
 import com.android.syncpass.ui.login.LoginViewModel
-import com.android.syncpass.ui.sesion.EstadoSesion
-import com.android.syncpass.ui.sesion.SesionViewModel
+import com.android.syncpass.ui.session.SessionState
+import com.android.syncpass.ui.session.SessionViewModel
 import com.android.syncpass.ui.sync.motivoLegible
-import com.android.syncpass.testing.FakeAsistenciaDao
-import com.android.syncpass.testing.FakeCatalogoDao
-import com.android.syncpass.testing.FakeEncuestaDao
+import com.android.syncpass.testing.FakeAttendanceDao
+import com.android.syncpass.testing.FakeCatalogDao
+import com.android.syncpass.testing.FakeSurveyDao
 import com.android.syncpass.testing.FakeSyncApi
 import com.android.syncpass.testing.FakeTokenStorage
 import com.android.syncpass.testing.MainDispatcherRule
-import com.android.syncpass.testing.PlanificadorFalso
-import com.android.syncpass.testing.RelojFijo
-import com.android.syncpass.testing.UuidSecuencial
+import com.android.syncpass.testing.FakeScheduler
+import com.android.syncpass.testing.FixedClock
+import com.android.syncpass.testing.SequentialUuid
 import com.android.syncpass.testing.catalogoRepositoryDePrueba
 import com.android.syncpass.testing.jwtDePrueba
 import com.android.syncpass.testing.sincronizacionDePrueba
@@ -59,7 +59,7 @@ import retrofit2.HttpException
 import retrofit2.Response
 import java.io.IOException
 
-private class UbicacionFalsa(var coordenadas: Coordenadas? = Coordenadas(-33.5122, -70.6001)) : UbicacionProvider {
+private class FakeLocation(var coordenadas: Coordinates? = Coordinates(-33.5122, -70.6001)) : LocationProvider {
     override suspend fun actual() = coordenadas
 }
 
@@ -73,31 +73,31 @@ class ViewModelsTest {
 
     // ------------------------------------------------------------------ marcación de asistencia
 
-    private lateinit var catalogo: FakeCatalogoDao
-    private lateinit var asistencias: FakeAsistenciaDao
-    private lateinit var scheduler: PlanificadorFalso
-    private lateinit var ubicacion: UbicacionFalsa
-    private lateinit var reloj: RelojFijo
+    private lateinit var catalogo: FakeCatalogDao
+    private lateinit var asistencias: FakeAttendanceDao
+    private lateinit var scheduler: FakeScheduler
+    private lateinit var ubicacion: FakeLocation
+    private lateinit var reloj: FixedClock
 
     @Before
     fun preparar() {
-        catalogo = FakeCatalogoDao().apply {
-            eventos[1] = EventoEntity(1, 1, "Taller", "2026-11-05T15:00:00Z", 30, "Sede", -33.5, -70.6, 200)
-            asistentes[340] = AsistenteEntity(340, "ASI-0001", "VECINO", "INSCRITO")
-            asistentes[341] = AsistenteEntity(341, "ASI-0002", "ESTUDIANTE", "INSCRITO")
+        catalogo = FakeCatalogDao().apply {
+            eventos[1] = EventEntity(1, 1, "Taller", "2026-11-05T15:00:00Z", 30, "Sede", -33.5, -70.6, 200)
+            asistentes[340] = AttendeeEntity(340, "ASI-0001", "VECINO", "INSCRITO")
+            asistentes[341] = AttendeeEntity(341, "ASI-0002", "ESTUDIANTE", "INSCRITO")
         }
-        asistencias = FakeAsistenciaDao()
-        scheduler = PlanificadorFalso()
-        ubicacion = UbicacionFalsa()
-        reloj = RelojFijo()
+        asistencias = FakeAttendanceDao()
+        scheduler = FakeScheduler()
+        ubicacion = FakeLocation()
+        reloj = FixedClock()
     }
 
-    private fun marcarVm(): MarcarViewModel = MarcarViewModel(
+    private fun marcarVm(): CheckInViewModel = CheckInViewModel(
         eventoId = 1,
         sub = sub,
-        registro = RegistroRepository(CatalogoLocalDataSource(catalogo), AsistenciaLocalDataSource(asistencias), EncuestaLocalDataSource(FakeEncuestaDao()), reloj, UuidSecuencial()),
+        registro = CheckInRepository(CatalogLocalDataSource(catalogo), AttendanceLocalDataSource(asistencias), SurveyLocalDataSource(FakeSurveyDao()), reloj, SequentialUuid()),
         catalogo = catalogoRepositoryDePrueba(catalogo, asistencias),
-        ubicacion = UbicacionRepository(ubicacion),
+        ubicacion = LocationRepository(ubicacion),
         sincronizacion = sincronizacionDePrueba(catalogo, asistencias, scheduler),
         reloj = reloj,
     )
@@ -217,13 +217,13 @@ class ViewModelsTest {
     fun `si el usuario sale mientras se espera el GPS la marcacion se guarda igual`() {
         // Regresión: la marcación se cancelaba en silencio al salir de la pantalla durante la espera del GPS
         // y la persona quedaba sin marcar, por lo que se podía registrar de nuevo.
-        val gps = CompletableDeferred<Coordenadas?>()
-        val vm = MarcarViewModel(
+        val gps = CompletableDeferred<Coordinates?>()
+        val vm = CheckInViewModel(
             eventoId = 1,
             sub = sub,
-            registro = RegistroRepository(CatalogoLocalDataSource(catalogo), AsistenciaLocalDataSource(asistencias), EncuestaLocalDataSource(FakeEncuestaDao()), reloj, UuidSecuencial()),
+            registro = CheckInRepository(CatalogLocalDataSource(catalogo), AttendanceLocalDataSource(asistencias), SurveyLocalDataSource(FakeSurveyDao()), reloj, SequentialUuid()),
             catalogo = catalogoRepositoryDePrueba(catalogo, asistencias),
-            ubicacion = UbicacionRepository(object : UbicacionProvider {
+            ubicacion = LocationRepository(object : LocationProvider {
                 override suspend fun actual() = gps.await()
             }),
             sincronizacion = sincronizacionDePrueba(catalogo, asistencias, scheduler),
@@ -243,13 +243,13 @@ class ViewModelsTest {
 
     @Test
     fun `una persona nueva tambien se guarda aunque se salga durante la espera del GPS`() {
-        val gps = CompletableDeferred<Coordenadas?>()
-        val vm = MarcarViewModel(
+        val gps = CompletableDeferred<Coordinates?>()
+        val vm = CheckInViewModel(
             eventoId = 1,
             sub = sub,
-            registro = RegistroRepository(CatalogoLocalDataSource(catalogo), AsistenciaLocalDataSource(asistencias), EncuestaLocalDataSource(FakeEncuestaDao()), reloj, UuidSecuencial()),
+            registro = CheckInRepository(CatalogLocalDataSource(catalogo), AttendanceLocalDataSource(asistencias), SurveyLocalDataSource(FakeSurveyDao()), reloj, SequentialUuid()),
             catalogo = catalogoRepositoryDePrueba(catalogo, asistencias),
-            ubicacion = UbicacionRepository(object : UbicacionProvider {
+            ubicacion = LocationRepository(object : LocationProvider {
                 override suspend fun actual() = gps.await()
             }),
             sincronizacion = sincronizacionDePrueba(catalogo, asistencias, scheduler),
@@ -361,38 +361,38 @@ class ViewModelsTest {
     // ------------------------------------------------------------------ sesión
 
     @Test
-    fun `sin tokens la sesion es SinSesion y con tokens validos es Activa con su rol`() {
+    fun `sin tokens la sesion es NoSession y con tokens validos es Active con su rol`() {
         abrirServidor()
-        val sinSesion = SesionViewModel(autenticacion(FakeTokenStorage()))
-        assertEquals(EstadoSesion.SinSesion, sinSesion.estado.value)
+        val sinSesion = SessionViewModel(autenticacion(FakeTokenStorage()))
+        assertEquals(SessionState.NoSession, sinSesion.estado.value)
 
-        val conSesion = SesionViewModel(
+        val conSesion = SessionViewModel(
             autenticacion(FakeTokenStorage(Tokens("a", jwtDePrueba(grupos = listOf("COORDINADOR")), "r"))),
         )
-        val estado = conSesion.estado.value as EstadoSesion.Activa
+        val estado = conSesion.estado.value as SessionState.Active
         assertTrue(estado.usuario.esCoordinador)
     }
 
     @Test
     fun `tokens de un usuario sin grupo valido no abren la app`() {
         abrirServidor()
-        val vm = SesionViewModel(
+        val vm = SessionViewModel(
             autenticacion(FakeTokenStorage(Tokens("a", jwtDePrueba(grupos = listOf("USER")), "r"))),
         )
 
-        assertEquals(EstadoSesion.SinSesion, vm.estado.value)
+        assertEquals(SessionState.NoSession, vm.estado.value)
     }
 
     @Test
-    fun `cuando los tokens desaparecen la sesion vuelve a SinSesion`() {
+    fun `cuando los tokens desaparecen la sesion vuelve a NoSession`() {
         abrirServidor()
         val storage = FakeTokenStorage(Tokens("a", jwtDePrueba(), "r"))
-        val vm = SesionViewModel(autenticacion(storage))
-        assertTrue(vm.estado.value is EstadoSesion.Activa)
+        val vm = SessionViewModel(autenticacion(storage))
+        assertTrue(vm.estado.value is SessionState.Active)
 
         runBlocking { storage.limpiar() }
 
-        assertEquals(EstadoSesion.SinSesion, vm.estado.value)
+        assertEquals(SessionState.NoSession, vm.estado.value)
     }
 
     // ------------------------------------------------------------------ quórum del coordinador
@@ -400,10 +400,10 @@ class ViewModelsTest {
     @Test
     fun `el quorum se carga desde el servidor`() {
         val api = FakeSyncApi().apply {
-            alResumen = { ApiResponse(true, ResumenEventoDto(eventoId = it, nombre = "Taller", totalMarcados = 18, validas = 16)) }
+            alResumen = { ApiResponse(true, EventSummaryDto(eventoId = it, nombre = "Taller", totalMarcados = 18, validas = 16)) }
         }
 
-        val vm = ResumenViewModel(12, ResumenRepository(SyncRemoteDataSource(api)))
+        val vm = SummaryViewModel(12, SummaryRepository(SyncRemoteDataSource(api)))
 
         assertFalse(vm.ui.value.cargando)
         assertEquals(18L, vm.ui.value.resumen?.totalMarcados)
@@ -416,7 +416,7 @@ class ViewModelsTest {
             alResumen = { throw HttpException(Response.error<Any>(403, "".toResponseBody())) }
         }
 
-        val vm = ResumenViewModel(12, ResumenRepository(SyncRemoteDataSource(api)))
+        val vm = SummaryViewModel(12, SummaryRepository(SyncRemoteDataSource(api)))
 
         assertNull(vm.ui.value.resumen)
         assertTrue(vm.ui.value.error!!.contains("COORDINADOR"))
@@ -425,10 +425,10 @@ class ViewModelsTest {
     @Test
     fun `sin conexion el quorum avisa y se puede reintentar`() {
         val api = FakeSyncApi().apply { alResumen = { throw IOException("sin red") } }
-        val vm = ResumenViewModel(12, ResumenRepository(SyncRemoteDataSource(api)))
+        val vm = SummaryViewModel(12, SummaryRepository(SyncRemoteDataSource(api)))
         assertTrue(vm.ui.value.error!!.contains("Sin conexión"))
 
-        api.alResumen = { ApiResponse(true, ResumenEventoDto(eventoId = it, totalMarcados = 3)) }
+        api.alResumen = { ApiResponse(true, EventSummaryDto(eventoId = it, totalMarcados = 3)) }
         vm.cargar()
 
         assertNull(vm.ui.value.error)

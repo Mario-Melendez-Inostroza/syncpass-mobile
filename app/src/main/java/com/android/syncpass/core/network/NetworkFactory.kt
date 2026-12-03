@@ -60,8 +60,8 @@ class NetworkFactory(
         )
     }
 
-    val sesionApi: SesionApi by lazy { retrofitAutenticado.create(SesionApi::class.java) }
-    val miCuentaApi: MiCuentaApi by lazy { retrofitAutenticado.create(MiCuentaApi::class.java) }
-    val gestionApi: GestionApi by lazy { retrofitAutenticado.create(GestionApi::class.java) }
+    val sesionApi: SessionApi by lazy { retrofitAutenticado.create(SessionApi::class.java) }
+    val miCuentaApi: MyAccountApi by lazy { retrofitAutenticado.create(MyAccountApi::class.java) }
+    val gestionApi: ManagementApi by lazy { retrofitAutenticado.create(ManagementApi::class.java) }
     val syncPassApi: SyncPassApi by lazy { retrofitAutenticado.create(SyncPassApi::class.java) }
 }

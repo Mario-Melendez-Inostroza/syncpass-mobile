@@ -18,7 +18,7 @@ class LoginViewModel(private val auth: AuthRepository) : ViewModel() {
 
     fun onPassword(valor: String) = _ui.update { it.copy(password = valor, error = null) }
 
-    /** Al terminar bien no hay que navegar: SesionViewModel detecta los tokens guardados y cambia la pantalla. */
+    /** Al terminar bien no hay que navegar: SessionViewModel detecta los tokens guardados y cambia la pantalla. */
     fun iniciarSesion() {
         val actual = _ui.value
         if (actual.cargando) return

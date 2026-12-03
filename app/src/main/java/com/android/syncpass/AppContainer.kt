@@ -2,37 +2,37 @@ package com.android.syncpass
 
 import android.app.Application
 import android.content.Context
-import com.android.syncpass.core.AndroidNotificador
-import com.android.syncpass.core.FusedUbicacionProvider
-import com.android.syncpass.core.GeneradorUuid
-import com.android.syncpass.core.Notificador
-import com.android.syncpass.core.Reloj
-import com.android.syncpass.core.TemaPrefs
+import com.android.syncpass.core.AndroidNotifier
+import com.android.syncpass.core.FusedLocationProvider
+import com.android.syncpass.core.UuidGenerator
+import com.android.syncpass.core.Notifier
+import com.android.syncpass.core.TimeSource
+import com.android.syncpass.core.ThemePrefs
 import com.android.syncpass.core.config.AppConfig
-import com.android.syncpass.core.UbicacionProvider
+import com.android.syncpass.core.LocationProvider
 import com.android.syncpass.core.auth.AuthRepository
 import com.android.syncpass.core.auth.DataStoreTokenStorage
 import com.android.syncpass.core.auth.KeystoreSecretCipher
 import com.android.syncpass.core.auth.TokenStorage
 import com.android.syncpass.core.network.NetworkFactory
-import com.android.syncpass.data.repository.CatalogoRepository
-import com.android.syncpass.data.repository.GestionRepository
-import com.android.syncpass.data.repository.MiCuentaRepository
-import com.android.syncpass.data.repository.RegistroRepository
-import com.android.syncpass.data.repository.ResumenRepository
-import com.android.syncpass.data.repository.SincronizacionRepository
-import com.android.syncpass.data.repository.UbicacionRepository
-import com.android.syncpass.data.RoomTransaccion
+import com.android.syncpass.data.repository.CatalogRepository
+import com.android.syncpass.data.repository.ManagementRepository
+import com.android.syncpass.data.repository.MyAccountRepository
+import com.android.syncpass.data.repository.CheckInRepository
+import com.android.syncpass.data.repository.SummaryRepository
+import com.android.syncpass.data.repository.SyncRepository
+import com.android.syncpass.data.repository.LocationRepository
+import com.android.syncpass.data.RoomTransaction
 import com.android.syncpass.data.local.AppDatabase
-import com.android.syncpass.data.local.AsistenciaLocalDataSource
-import com.android.syncpass.data.local.CatalogoLocalDataSource
-import com.android.syncpass.data.local.EncuestaLocalDataSource
-import com.android.syncpass.data.remote.GestionRemoteDataSource
-import com.android.syncpass.data.remote.MiCuentaRemoteDataSource
+import com.android.syncpass.data.local.AttendanceLocalDataSource
+import com.android.syncpass.data.local.CatalogLocalDataSource
+import com.android.syncpass.data.local.SurveyLocalDataSource
+import com.android.syncpass.data.remote.ManagementRemoteDataSource
+import com.android.syncpass.data.remote.MyAccountRemoteDataSource
 import com.android.syncpass.data.remote.SyncRemoteDataSource
 import com.android.syncpass.sync.DataStoreSyncPrefs
 import com.android.syncpass.sync.SyncEngine
-import com.android.syncpass.sync.SyncEstado
+import com.android.syncpass.sync.SyncState
 import com.android.syncpass.sync.SyncPrefs
 import com.android.syncpass.sync.SyncScheduler
 import com.android.syncpass.sync.WorkManagerSyncScheduler
@@ -57,55 +57,55 @@ class AppContainer(contexto: Context) {
 
     val syncPrefs: SyncPrefs by lazy { DataStoreSyncPrefs(contextoApp) }
 
-    val temaPrefs: TemaPrefs by lazy { TemaPrefs(contextoApp) }
+    val temaPrefs: ThemePrefs by lazy { ThemePrefs(contextoApp) }
 
-    val notificador: Notificador by lazy { AndroidNotificador(contextoApp) }
+    val notificador: Notifier by lazy { AndroidNotifier(contextoApp) }
 
-    val ubicacion: UbicacionProvider by lazy { FusedUbicacionProvider(contextoApp) }
+    val ubicacion: LocationProvider by lazy { FusedLocationProvider(contextoApp) }
 
     val syncScheduler: SyncScheduler by lazy { WorkManagerSyncScheduler(contextoApp) }
 
-    val registroRepository: RegistroRepository by lazy {
-        RegistroRepository(
-            catalogoDao = CatalogoLocalDataSource(baseDeDatos.catalogoDao()),
-            asistenciaDao = AsistenciaLocalDataSource(baseDeDatos.asistenciaDao()),
-            encuestaDao = EncuestaLocalDataSource(baseDeDatos.encuestaDao()),
-            reloj = Reloj.Sistema,
-            uuid = GeneradorUuid.Aleatorio,
-            transaccion = RoomTransaccion(baseDeDatos),
+    val registroRepository: CheckInRepository by lazy {
+        CheckInRepository(
+            catalogoDao = CatalogLocalDataSource(baseDeDatos.catalogoDao()),
+            asistenciaDao = AttendanceLocalDataSource(baseDeDatos.asistenciaDao()),
+            encuestaDao = SurveyLocalDataSource(baseDeDatos.encuestaDao()),
+            reloj = TimeSource.Sistema,
+            uuid = UuidGenerator.Aleatorio,
+            transaccion = RoomTransaction(baseDeDatos),
         )
     }
 
-    val syncEstado: SyncEstado by lazy {
-        SyncEstado(baseDeDatos.asistenciaDao(), baseDeDatos.encuestaDao(), syncPrefs)
+    val syncEstado: SyncState by lazy {
+        SyncState(baseDeDatos.asistenciaDao(), baseDeDatos.encuestaDao(), syncPrefs)
     }
 
     // Capa Repository: es lo único que los ViewModels conocen. Los DAO (Local) y las APIs de Retrofit (Remote)
     // quedan detrás de estos repositorios.
-    val catalogoRepository: CatalogoRepository by lazy {
-        CatalogoRepository(
-            CatalogoLocalDataSource(baseDeDatos.catalogoDao()),
-            AsistenciaLocalDataSource(baseDeDatos.asistenciaDao()),
+    val catalogoRepository: CatalogRepository by lazy {
+        CatalogRepository(
+            CatalogLocalDataSource(baseDeDatos.catalogoDao()),
+            AttendanceLocalDataSource(baseDeDatos.asistenciaDao()),
         )
     }
 
-    val sincronizacionRepository: SincronizacionRepository by lazy {
-        SincronizacionRepository(
+    val sincronizacionRepository: SyncRepository by lazy {
+        SyncRepository(
             estado = syncEstado,
             motor = syncEngine,
             scheduler = syncScheduler,
-            asistenciaDao = AsistenciaLocalDataSource(baseDeDatos.asistenciaDao()),
-            encuestaDao = EncuestaLocalDataSource(baseDeDatos.encuestaDao()),
+            asistenciaDao = AttendanceLocalDataSource(baseDeDatos.asistenciaDao()),
+            encuestaDao = SurveyLocalDataSource(baseDeDatos.encuestaDao()),
         )
     }
 
-    val ubicacionRepository: UbicacionRepository by lazy { UbicacionRepository(ubicacion) }
+    val ubicacionRepository: LocationRepository by lazy { LocationRepository(ubicacion) }
 
-    val miCuentaRepository: MiCuentaRepository by lazy { MiCuentaRepository(MiCuentaRemoteDataSource(red.miCuentaApi)) }
+    val miCuentaRepository: MyAccountRepository by lazy { MyAccountRepository(MyAccountRemoteDataSource(red.miCuentaApi)) }
 
-    val resumenRepository: ResumenRepository by lazy { ResumenRepository(SyncRemoteDataSource(red.syncPassApi)) }
+    val resumenRepository: SummaryRepository by lazy { SummaryRepository(SyncRemoteDataSource(red.syncPassApi)) }
 
-    val gestionRepository: GestionRepository by lazy { GestionRepository(SyncRemoteDataSource(red.syncPassApi), GestionRemoteDataSource(red.gestionApi)) }
+    val gestionRepository: ManagementRepository by lazy { ManagementRepository(SyncRemoteDataSource(red.syncPassApi), ManagementRemoteDataSource(red.gestionApi)) }
 
     val syncEngine: SyncEngine by lazy {
         SyncEngine(
@@ -116,8 +116,8 @@ class AppContainer(contexto: Context) {
             prefs = syncPrefs,
             // Un asistente no sincroniza (el servidor se lo niega): sin usuario del equipo no hay nada que subir.
             subActual = { authRepository.usuarioActual()?.takeUnless { it.soloAsistente }?.sub },
-            reloj = Reloj.Sistema,
-            transaccion = RoomTransaccion(baseDeDatos),
+            reloj = TimeSource.Sistema,
+            transaccion = RoomTransaction(baseDeDatos),
         )
     }
 }

@@ -9,10 +9,10 @@ import androidx.room.TypeConverters
 
 class Converters {
     @TypeConverter
-    fun deEstado(estado: EstadoSync): String = estado.name
+    fun deEstado(estado: SyncStatus): String = estado.name
 
     @TypeConverter
-    fun aEstado(valor: String): EstadoSync = EstadoSync.valueOf(valor)
+    fun aEstado(valor: String): SyncStatus = SyncStatus.valueOf(valor)
 }
 
 /**
@@ -27,20 +27,20 @@ class Converters {
  */
 @Database(
     entities = [
-        ProyectoEntity::class,
-        EventoEntity::class,
-        AsistenteEntity::class,
-        AsistenciaEntity::class,
-        EncuestaEntity::class,
+        ProjectEntity::class,
+        EventEntity::class,
+        AttendeeEntity::class,
+        AttendanceEntity::class,
+        SurveyEntity::class,
     ],
     version = 2,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
-    abstract fun catalogoDao(): CatalogoDao
-    abstract fun asistenciaDao(): AsistenciaDao
-    abstract fun encuestaDao(): EncuestaDao
+    abstract fun catalogoDao(): CatalogDao
+    abstract fun asistenciaDao(): AttendanceDao
+    abstract fun encuestaDao(): SurveyDao
 
     companion object {
         fun crear(context: Context): AppDatabase =
