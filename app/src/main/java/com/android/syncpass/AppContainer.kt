@@ -41,21 +41,29 @@ import com.android.syncpass.sync.WorkManagerSyncScheduler
  * Inyección de dependencias manual. El caso exige Kotlin, Compose, MVVM, Room y Retrofit; no exige un
  * framework de DI, y para esta app un contenedor explícito es más fácil de leer y de probar.
  *
- * Todo es perezoso: nada se construye hasta que alguien lo pide.
+ * Todo es perezoso: nada se construye hasta que alguien lo pide. Los parámetros con valor por defecto son lo que
+ * las pruebas de pantallas sustituyen (servidor, base, Keystore y WorkManager); la app usa siempre los de verdad.
  */
-class AppContainer(contexto: Context) {
+class AppContainer(
+    contexto: Context,
+    private val urlBase: String = AppConfig.apiBaseUrl,
+    private val crearTokens: (Context) -> TokenStorage = { DataStoreTokenStorage(it, KeystoreSecretCipher()) },
+    private val crearBase: (Context) -> AppDatabase = AppDatabase::crear,
+    private val crearPreferencias: (Context) -> SyncPrefs = ::DataStoreSyncPrefs,
+    private val crearProgramador: (Context) -> SyncScheduler = ::WorkManagerSyncScheduler,
+) {
 
     private val contextoApp = contexto.applicationContext
 
-    val tokenStorage: TokenStorage by lazy { DataStoreTokenStorage(contextoApp, KeystoreSecretCipher()) }
+    val tokenStorage: TokenStorage by lazy { crearTokens(contextoApp) }
 
-    val red: NetworkFactory by lazy { NetworkFactory(AppConfig.apiBaseUrl, tokenStorage, BuildConfig.DEBUG) }
+    val red: NetworkFactory by lazy { NetworkFactory(urlBase, tokenStorage, BuildConfig.DEBUG) }
 
-    val baseDeDatos: AppDatabase by lazy { AppDatabase.crear(contextoApp) }
+    val baseDeDatos: AppDatabase by lazy { crearBase(contextoApp) }
 
     val authRepository: AuthRepository by lazy { AuthRepository(red.authApi, red.sesionApi, tokenStorage) }
 
-    val syncPrefs: SyncPrefs by lazy { DataStoreSyncPrefs(contextoApp) }
+    val syncPrefs: SyncPrefs by lazy { crearPreferencias(contextoApp) }
 
     val temaPrefs: ThemePrefs by lazy { ThemePrefs(contextoApp) }
 
@@ -63,7 +71,7 @@ class AppContainer(contexto: Context) {
 
     val ubicacion: LocationProvider by lazy { FusedLocationProvider(contextoApp) }
 
-    val syncScheduler: SyncScheduler by lazy { WorkManagerSyncScheduler(contextoApp) }
+    val syncScheduler: SyncScheduler by lazy { crearProgramador(contextoApp) }
 
     val registroRepository: CheckInRepository by lazy {
         CheckInRepository(

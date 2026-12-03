@@ -95,6 +95,8 @@ android {
         unitTests {
             // Las clases de android.* se reemplazan por valores por defecto en las pruebas JVM.
             isReturnDefaultValues = true
+            // Las pruebas de pantallas (Robolectric) necesitan los recursos y el manifiesto.
+            isIncludeAndroidResources = true
         }
     }
 }
@@ -149,6 +151,8 @@ dependencies {
     testImplementation(libs.robolectric) // Room real en la JVM, sin emulador
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4) // pantallas de Compose en la JVM
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
@@ -170,13 +174,14 @@ dependencies {
 //  2) Reporte de LÓGICA:         gradlew :app:jacocoLogicaReport
 //     -> app/build/reports/jacoco/jacocoLogicaReport/html/index.html
 //     Excluye solo lo que no se prueba con pruebas unitarias en la JVM:
-//       - las pantallas y el tema de Jetpack Compose (se verifican a mano en el emulador),
+//       - las pantallas y el tema de Jetpack Compose (sus pruebas, en src/testDebug, cuentan en el reporte completo),
 //       - el código que se genera solo (Room `_Impl`, BuildConfig, R, singletons de Compose),
 //       - la Activity y la Application, que necesitan un dispositivo.
 //     Todo lo demás (ViewModels, repositorios, sincronización, red, autenticación, QR) SÍ cuenta.
 // ---------------------------------------------------------------------------------------------------------------------
 // Robolectric carga las clases de la app con su propio cargador: sin esto JaCoCo no cuenta lo que ejecutan esas pruebas.
 tasks.withType<Test>().configureEach {
+    maxHeapSize = "2g" // las pruebas de pantallas no caben en el tamaño por defecto
     extensions.configure(JacocoTaskExtension::class) {
         isIncludeNoLocationClasses = true
         excludes = listOf("jdk.internal.*")
